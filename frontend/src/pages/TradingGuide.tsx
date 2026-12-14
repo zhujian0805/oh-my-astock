@@ -59,68 +59,66 @@ export default function TradingGuide() {
       >
         ⓘ 买卖时机详解
       </button>
-      {open && (
-        <section id="trading-guide" aria-label="左右侧买卖时机详解" tabIndex={0}>
-          <div className="st-line guide-title">
-            <h2>左侧和右侧，区别在时机</h2>
-            <button type="button" onClick={close} aria-label="关闭买卖时机详解">
-              ×
-            </button>
-          </div>
-          <p>
-            <b>“左侧”和“右侧”并不分别代表“卖”和“买”。</b>
-            买卖在两侧都可以发生。关键在于你进场或离场时，价格走势是否已经出现反转信号。真正的最低点和最高点只能事后确认。
-          </p>
-          <h3 className="st-left">左侧交易 · 逆势预判，抄底与摸顶</h3>
-          <p>
-            <b>左侧买入（抄底）：</b>价格一路下跌，还没确认止跌就分批买入，预期价格会反弹或反转。
-          </p>
-          <p>
-            <b>左侧卖出（摸顶）：</b>价格一路上涨，还没确认见顶就分批卖出，预期价格会回调或反转。
-          </p>
-          <h3 className="st-right">右侧交易 · 确认转势后顺势跟随</h3>
-          <p>
-            <b>右侧买入（确认突破）：</b>价格止跌，形成底部结构或突破阻力，趋势转向上升后再买入。
-          </p>
-          <p>
-            <b>右侧卖出（破位离场）：</b>价格上涨后出现滞涨、跌破关键支撑，趋势转向下跌后再卖出。
-          </p>
-          <h3>左侧 vs 右侧：核心对比</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>维度</th>
-                <th className="st-left">左侧交易</th>
-                <th className="st-right">右侧交易</th>
+      <section id="trading-guide" aria-label="左右侧买卖时机详解" tabIndex={0} hidden={!open}>
+        <div className="st-line guide-title">
+          <h2>左侧和右侧，区别在时机</h2>
+          <button type="button" onClick={close} aria-label="关闭买卖时机详解">
+            ×
+          </button>
+        </div>
+        <p>
+          <b>“左侧”和“右侧”并不分别代表“卖”和“买”。</b>
+          买卖在两侧都可以发生。关键在于你进场或离场时，价格走势是否已经出现反转信号。真正的最低点和最高点只能事后确认。
+        </p>
+        <h3 className="st-left">左侧交易 · 逆势预判，抄底与摸顶</h3>
+        <p>
+          <b>左侧买入（抄底）：</b>价格一路下跌，还没确认止跌就分批买入，预期价格会反弹或反转。
+        </p>
+        <p>
+          <b>左侧卖出（摸顶）：</b>价格一路上涨，还没确认见顶就分批卖出，预期价格会回调或反转。
+        </p>
+        <h3 className="st-right">右侧交易 · 确认转势后顺势跟随</h3>
+        <p>
+          <b>右侧买入（确认突破）：</b>价格止跌，形成底部结构或突破阻力，趋势转向上升后再买入。
+        </p>
+        <p>
+          <b>右侧卖出（破位离场）：</b>价格上涨后出现滞涨、跌破关键支撑，趋势转向下跌后再卖出。
+        </p>
+        <h3>左侧 vs 右侧：核心对比</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>维度</th>
+              <th className="st-left">左侧交易</th>
+              <th className="st-right">右侧交易</th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparison.map(([name, left, right]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{left}</td>
+                <td>{right}</td>
               </tr>
-            </thead>
-            <tbody>
-              {comparison.map(([name, left, right]) => (
-                <tr key={name}>
-                  <th scope="row">{name}</th>
-                  <td>{left}</td>
-                  <td>{right}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <h3>实操中的常见误区</h3>
-          <ol>
-            <li>
-              <b>把左侧等同于便宜或买入。</b>
-              高位分批减仓也可以是左侧卖出；突破平台后顺势加仓则是右侧买入。
-            </li>
-            <li>
-              <b>左侧一次性重仓。</b>
-              如果下跌趋势延续，一次性抄底可能带来很大回撤。分批操作也需要设定风险上限。
-            </li>
-            <li>
-              <b>右侧频繁追涨杀跌。</b>
-              把短期波动当成趋势反转，容易在震荡市反复买高卖低。先确定交易周期和确认条件。
-            </li>
-          </ol>
-        </section>
-      )}
+            ))}
+          </tbody>
+        </table>
+        <h3>实操中的常见误区</h3>
+        <ol>
+          <li>
+            <b>把左侧等同于便宜或买入。</b>
+            高位分批减仓也可以是左侧卖出；突破平台后顺势加仓则是右侧买入。
+          </li>
+          <li>
+            <b>左侧一次性重仓。</b>
+            如果下跌趋势延续，一次性抄底可能带来很大回撤。分批操作也需要设定风险上限。
+          </li>
+          <li>
+            <b>右侧频繁追涨杀跌。</b>
+            把短期波动当成趋势反转，容易在震荡市反复买高卖低。先确定交易周期和确认条件。
+          </li>
+        </ol>
+      </section>
     </div>
   );
 }

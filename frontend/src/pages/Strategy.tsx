@@ -9,6 +9,8 @@ import TradingGuide from './TradingGuide';
 type ReportData = { bars: Bar[]; name: string; code: string; quote?: string[] };
 
 function Report({ bars, name, code, quote }: ReportData) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const last = bars.length - 1;
   const [date, setDate] = useState('');
   const index = bars.findIndex((b) => b.date === date);
@@ -42,6 +44,26 @@ function Report({ bars, name, code, quote }: ReportData) {
             </strong>
           </h2>
           <div className="st-controls">
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={async (event) => {
+                const article = event.currentTarget.closest('article');
+                if (!article) return;
+                setExporting(true);
+                setExportError(false);
+                try {
+                  const { downloadReport } = await import('../utils/strategy-pdf');
+                  await downloadReport(article, `${code}-${bar.date}-股票分析报告`);
+                } catch {
+                  setExportError(true);
+                } finally {
+                  setExporting(false);
+                }
+              }}
+            >
+              {exporting ? '正在生成 PDF…' : '下载完整 PDF'}
+            </button>
             <button onClick={() => document.getElementById('volume')?.scrollIntoView()}>
               量能与资金 ↓
             </button>
@@ -73,6 +95,11 @@ function Report({ bars, name, code, quote }: ReportData) {
             </button>
           </div>
         </div>
+        {exportError && (
+          <p role="alert" className="st-export-error">
+            PDF 生成失败，请重试。
+          </p>
+        )}
         <p>
           行情截至 {bar.date} {bar.time ?? (bar.provisional ? '盘中' : '收盘')}（北京时间） · 成交量{' '}
           {bar.volume.toLocaleString('zh-CN')} 手

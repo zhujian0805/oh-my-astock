@@ -313,3 +313,70 @@
     padding: 0 7px;
   }
 }
+.strategy.st-pdf {
+  width: 900px;
+  max-width: none;
+  padding: 20px;
+  background: white;
+}
+.st-pdf :is(form, select, .st-export-error),
+.st-pdf button:not(.vol-plot button) {
+  display: none;
+}
+.st-pdf #trading-guide {
+  position: static;
+  box-shadow: none;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+.st-pdf #trading-guide .guide-title {
+  position: static;
+}
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body:has(.strategy) {
+    background: white !important;
+  }
+  #root:has(.strategy),
+  #root :has(.strategy) {
+    display: block;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    background: white;
+  }
+  #root:has(.strategy) > div > :not(:has(.strategy)):not(.strategy),
+  .strategy :is(form, .st-controls, #trading-guide, select),
+  .strategy button:not(.vol-plot button) {
+    display: none;
+  }
+  .strategy {
+    max-width: none;
+    padding: 0;
+    background: white;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .strategy .st-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strategy section[aria-label='日线复盘'],
+  .strategy .st-grid > section,
+  .strategy .vol-plot,
+  .strategy tr {
+    break-inside: avoid;
+  }
+  .strategy :is(h1, h2, h3) {
+    break-after: avoid;
+  }
+  .strategy .st-finance tr {
+    display: table-row;
+  }
+  .strategy .st-finance thead th:last-child {
+    display: table-cell;
+  }
+}
