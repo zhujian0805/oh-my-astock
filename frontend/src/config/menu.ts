@@ -7,6 +7,7 @@ import { MenuItem } from '../types';
 import StockPrices from '../pages/StockPrices';
 import StockMarketOverviewPage from '../pages/StockMarketOverviewPage';
 import Home from '../pages/Home';
+import Strategy from '../pages/Strategy';
 
 /**
  * Available menu items
@@ -18,6 +19,7 @@ export const menuItems: MenuItem[] = [
     label: '首页',
     component: Home,
   },
+  { id: 'strategy', label: '左右侧策略', component: Strategy },
   {
     id: 'market',
     label: '股市数据',

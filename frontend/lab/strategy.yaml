@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: strategy-nginx
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      root /srv;
+      index strategy.html;
+      location /assets/ { alias /srv/; }
+      location ~ "^/flow/(sh6[0-9]{5}|sz[03][0-9]{5})$" {
+        limit_except GET { deny all; }
+        rewrite ^/flow/(.*)$ /quotes_service/api/json_v2.php/MoneyFlow.ssi_ssfx_flzjtj?daima=$1? break;
+        proxy_pass https://vip.stock.finance.sina.com.cn;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 5;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_pass_request_headers off;
+        proxy_hide_header Set-Cookie;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: strategy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: strategy}
+  template:
+    metadata:
+      labels: {app: strategy}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: lab-control}
+      containers:
+        - name: nginx
+          image: nginx:stable-alpine
+          imagePullPolicy: IfNotPresent
+          readinessProbe:
+            httpGet: {path: /strategy.html, port: 8080}
+          volumeMounts:
+            - {name: site, mountPath: /srv, readOnly: true}
+            - {name: config, mountPath: /etc/nginx/conf.d, readOnly: true}
+      volumes:
+        - name: site
+          configMap: {name: strategy-site}
+        - name: config
+          configMap: {name: strategy-nginx}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: strategy
+spec:
+  type: NodePort
+  selector: {app: strategy}
+  ports:
+    - {port: 80, targetPort: 8080}
