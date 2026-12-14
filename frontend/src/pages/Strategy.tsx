@@ -4,6 +4,7 @@ import './Strategy.css';
 import Fundamentals from './Fundamentals';
 import Volume from './Volume';
 import Trend from './Trend';
+import TradingGuide from './TradingGuide';
 
 type ReportData = { bars: Bar[]; name: string; code: string; quote?: string[] };
 
@@ -217,8 +218,11 @@ export default function Strategy() {
   }, [query]);
   return (
     <article className="strategy">
-      <div className="st-line">
-        <h1>左右侧交易研判</h1>
+      <div className="st-line st-heading">
+        <div className="st-controls">
+          <h1>左右侧交易研判</h1>
+          <TradingGuide />
+        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -241,7 +245,9 @@ export default function Strategy() {
         </form>
       </div>
       <div className="st-intro">
-        <p>以买入为例，把股价从下跌转为上涨的低点看作分界线。这个低点只有事后才能确定。</p>
+        <p>
+          左侧和右侧都可以买，也都可以卖。区别在于转势信号出现前就行动，还是等信号确认后再行动。下方策略以买入为例。
+        </p>
         <div className="st-grid">
           <div>
             <b className="st-left">左侧交易 · 预判反转</b>

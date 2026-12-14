@@ -40,6 +40,68 @@
 .strategy > section {
   margin-top: 18px;
 }
+.st-heading {
+  position: relative;
+}
+#trading-guide {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  width: min(760px, 100%);
+  max-height: min(680px, 70dvh);
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 10px 32px #162e4726;
+  padding-top: 0;
+  font-size: 14px;
+}
+#trading-guide .guide-title {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 10px 0;
+  border-bottom: 1px solid #dce4ea;
+}
+#trading-guide h2 {
+  font-size: 17px;
+}
+#trading-guide h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 16px 0 6px;
+}
+#trading-guide p {
+  margin: 6px 0;
+}
+#trading-guide b {
+  color: #162e47;
+}
+#trading-guide ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+  margin: 0;
+}
+#trading-guide li {
+  margin: 6px 0;
+}
+#trading-guide table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+#trading-guide :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #dce4ea;
+  padding: 7px 4px;
+}
+#trading-guide th:first-child {
+  width: 20%;
+}
+#trading-guide thead {
+  background: #f3f6f9;
+}
 .st-intro {
   margin-top: 14px;
   border-top: 1px solid #dce4ea;
