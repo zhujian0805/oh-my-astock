@@ -1,0 +1,14 @@
+<article id="stock-$index">
+  <header><div><small>$market / $code</small><h2>$title</h2><p>$date 已收盘 · $basis</p></div><div>收盘价（$unit）<strong>$close</strong></div></header>
+  $snapshot
+  <div class="quote"><strong>$date 已收盘行情（$unit）</strong>$daily</div>
+  <div class="signals">
+    <section class="signal left"><h3>左侧观察 · 看支撑</h3><strong>$left_status</strong><p>$left_detail</p></section>
+    <section class="signal right"><h3>右侧观察 · 看突破</h3><strong>$status</strong><p>前 5 日区间：$floor–$ceiling $unit。成交量 / 前 5 日均量：$volume。收盘越过区间上沿只是初步突破，仍需观察回踩。</p></section>
+  </div>
+  <div class="zones">
+    <section><h3 id="sup-$index">候选支撑</h3><div class="scroll" tabindex="0" role="region" aria-labelledby="sup-$index"><table aria-labelledby="sup-$index"><thead><tr><th scope="col">价位（$unit）</th><th scope="col">距收盘</th><th scope="col">拐点数</th><th scope="col">这个位置怎么看</th></tr></thead><tbody>$support</tbody></table></div></section>
+    <section><h3 id="res-$index">候选压力</h3><div class="scroll" tabindex="0" role="region" aria-labelledby="res-$index"><table aria-labelledby="res-$index"><thead><tr><th scope="col">价位（$unit）</th><th scope="col">距收盘</th><th scope="col">拐点数</th><th scope="col">这个位置怎么看</th></tr></thead><tbody>$resistance</tbody></table></div></section>
+  </div>
+  <footer>数据：$source。候选区取自此前 $sessions 个交易日，按距收盘价由近到远排列。拐点数不是成功回踩次数。</footer>
+</article>

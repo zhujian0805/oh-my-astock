@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A股价值股筛选 · {{N}} 只便宜又赚钱的大中盘</title>
+<meta name="description" content="市值300亿以上、PE低于25、隐含ROE高于10%的A股,按估值与盈利综合打分。">
+<style>
+:root{
+  --mist:#E8EDEB; --paper:#F5F7F6; --ink:#15202B; --ink2:#4B5A68; --line:#C9D2CF;
+  --indigo:#2F4B73; --up:#C23A2F; --down:#1F7A57; --brass:#A8832F;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--mist)}
+body{margin:0;color:var(--ink);font:15px/1.65 var(--sans);-webkit-text-size-adjust:100%}
+.wrap{max-width:1120px;margin:0 auto;padding:40px 20px 80px}
+a,button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+h1{font:700 clamp(28px,5vw,44px)/1.2 var(--serif);margin:0 0 14px;letter-spacing:.02em}
+h2{font:700 21px/1.3 var(--serif);margin:0 0 6px}
+.lede{max-width:40em;margin:0;color:var(--ink2);font-size:16px}
+.lede b{color:var(--ink);font-variant-numeric:tabular-nums}
+section{margin-top:56px}
+.sub{margin:0 0 18px;color:var(--ink2);max-width:42em}
+
+/* map */
+.map{background:var(--paper);border:1px solid var(--line);position:relative;margin-top:28px}
+.map svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.map text{font-family:var(--sans);fill:var(--ink2);font-size:12px}
+.map .zone{fill:var(--brass);fill-opacity:.09;stroke:var(--brass);stroke-dasharray:4 4;stroke-width:1}
+.map .zlabel{fill:var(--brass);font-weight:600;font-size:13px}
+.map .grid{stroke:var(--line);stroke-width:1}
+.map .axis{stroke:var(--ink2);stroke-width:1}
+.dot{cursor:pointer;transition:opacity .15s}
+.dot.up{fill:var(--up);stroke:var(--up)}
+.dot.down{fill:var(--down);stroke:var(--down)}
+.dot{fill-opacity:.38;stroke-width:1.2}
+.dot.dim{opacity:.1}
+.dot.sel{fill-opacity:.9;stroke:var(--ink);stroke-width:2}
+.map .nm{fill:var(--ink);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--paper);stroke-width:3px;pointer-events:none}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;padding:8px 11px;font-size:13px;line-height:1.5;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
+.tip b{font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 16px;border-top:1px solid var(--line);color:var(--ink2);font-size:13px;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+/* funnel */
+.funnel{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.funnel li{display:grid;grid-template-columns:5.5em 1fr minmax(8em,14em);gap:4px 16px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.funnel .n{font:700 20px/1 var(--serif);font-variant-numeric:tabular-nums}
+.funnel .bar{height:10px;background:var(--line);position:relative}
+.funnel .bar span{position:absolute;inset:0 auto 0 0;background:var(--indigo)}
+.funnel li:last-child .bar span{background:var(--up)}
+.funnel .tx{font-size:14px}
+.funnel .tx small{display:block;color:var(--ink2);font-size:12.5px}
+.funnel .tx{grid-column:3;grid-row:1}
+.funnel .bar{grid-column:2;grid-row:1}
+.funnel .n{grid-column:1}
+@media(max-width:640px){.funnel li{grid-template-columns:4.5em 1fr}.funnel .tx{grid-column:1/-1;grid-row:2}}
+
+/* table */
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.tools input{padding:9px 12px;width:min(100%,300px);border:1px solid var(--ink2);background:var(--paper);border-radius:2px}
+.tools .cnt{color:var(--ink2);font-size:13px}
+.tw{overflow:auto;max-height:78vh;border:1px solid var(--line);background:var(--paper)}
+table{border-collapse:collapse;width:100%;min-width:760px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--ink);color:#fff;font-weight:600;padding:0;z-index:2}
+th button{all:unset;display:block;box-sizing:border-box;width:100%;padding:10px 12px;cursor:pointer;text-align:right}
+th button:hover{background:var(--indigo)}
+th button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+th[aria-sort="ascending"] button::after{content:" ↑"}
+th[aria-sort="descending"] button::after{content:" ↓"}
+td:nth-child(2),td:nth-child(3),th:nth-child(2) button,th:nth-child(3) button{text-align:left}
+td:nth-child(3){font-weight:600}
+td:nth-child(2){color:var(--ink2)}
+td a.stock-link{color:var(--indigo);text-decoration:underline;text-underline-offset:3px}
+td a.stock-link:hover{color:var(--up)}
+tbody tr:hover{background:#E3EAF1}
+tbody tr.sel{background:#F2E9CF}
+.u{color:var(--up)} .d{color:var(--down)}
+.sc{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.sc i{display:block;height:6px;background:var(--indigo);opacity:.75}
+
+/* notes */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px}
+dl{margin:0}
+dt{font-weight:700;margin-top:14px}
+dt:first-child{margin-top:0}
+dd{margin:2px 0 0;color:var(--ink2);max-width:36em}
+dl.why{max-width:44em}
+dl.why dt{font-family:var(--serif);font-size:16px}
+dl.why dd{max-width:none}
+code{background:#DCE4E1;padding:1px 6px;border-radius:2px;font-size:.92em}
+ul.cav{margin:0;padding-left:1.1em;color:var(--ink2);max-width:38em}
+ul.cav li{margin:0 0 10px}
+.formula{border-left:3px solid var(--brass);padding:4px 0 4px 14px;margin:0 0 14px;max-width:36em}
+.stamp{margin:10px 0 0;color:var(--ink2);font-size:14px;font-variant-numeric:tabular-nums}
+footer{margin-top:56px;color:var(--ink2);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+
+/* layout v3: two-column grid, shared edges */
+body{font-size:16px;line-height:1.8}
+.wrap{max-width:1120px}
+section{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 48px;margin-top:64px;padding-top:24px;border-top:1px solid var(--ink)}
+section .hd h2{margin:0 0 8px;font-size:22px}
+section .hd .sub{margin:0;font-size:14px;line-height:1.7;max-width:none}
+section .hd,section .bd{min-width:0}
+section .bd>*:first-child{margin-top:0}
+section .bd .sub{max-width:none}
+.bd p,.bd dd,.bd li{max-width:none}
+dl.why{max-width:none;display:grid;grid-template-columns:11em minmax(0,1fr);gap:14px 28px}
+dl.why dt,dl.why dd{margin:0}
+dl.why dt{font-size:16px;line-height:1.6}
+dl.why dd{color:var(--ink);font-size:16px}
+.cols{display:block}
+.cols dl{display:grid;grid-template-columns:11em minmax(0,1fr);gap:12px 28px;margin:0}
+.cols dl+dl{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.cols dt{margin:0;font-weight:700}
+.cols dd{margin:0;color:var(--ink)}
+.formula{max-width:none;font-size:16px}
+ul.cav{max-width:none;padding-left:1.2em;color:var(--ink)}
+ul.cav li{margin:0 0 12px}
+.funnel .tx{font-size:15px}
+.tw,.map{margin-top:0}
+@media(max-width:820px){
+  section{grid-template-columns:1fr;gap:12px 0}
+  dl.why,.cols dl{grid-template-columns:1fr;gap:2px 0}
+  dl.why dd,.cols dd{margin-bottom:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>便宜,而且赚钱</h1>
+  <p class="lede">从 {{TOTAL}} 只 A 股里筛出 <b>{{N}} 只</b>:市值 300 亿以上、非 ST、动态 PE 低于 25、隐含 ROE 高于 10%。再按估值和盈利能力综合打分排序。</p>
+  <p class="stamp">更新时间:<time datetime="{{ISO}}">{{STAMP}}</time>(北京时间)</p>
+  <p><a href="/potential-stocks/">全市场相似股：哪些 A 股像大有能源？</a></p>
+  <p><a href="/value-growth/">价值与成长：哪些 A 股的盈利值得这个价格？</a></p>
+</header>
+
+<div class="map" id="map">
+  <svg id="svg" viewBox="0 0 1000 480" role="img" aria-label="估值地图:横轴市盈率 PE,纵轴隐含 ROE,圆的大小代表市值"></svg>
+  <div class="tip" id="tip"></div>
+  <div class="legend">
+    <span><i style="background:var(--up)"></i>年初至今上涨</span>
+    <span><i style="background:var(--down)"></i>年初至今下跌</span>
+    <span>圆越大,市值越大</span>
+    <span id="clipnote"></span>
+  </div>
+</div>
+
+<section>
+  <div class="hd"><h2>选股逻辑</h2>
+  <p class="sub">目标是找到同时满足三点的公司:<b>够大</b>、<b>够便宜</b>、<b>真赚钱</b>。每一道门槛各负责排除一类常见的坑。</p></div>
+  <div class="bd"><dl class="why">
+    <dt>先排除有硬伤的公司</dt>
+    <dd>名称带 ST 或退的公司处于风险警示或退市流程,财务或合规已经出问题,估值再低也常常是陷阱。亏损公司(PE 为负)的市盈率没有意义,净资产为负的公司(PB 为负)的 PB 和 ROE 无法解读,所以一并剔除。</dd>
+    <dt>市值大于 300 亿:要流动性和可核实的信息</dt>
+    <dd>大中盘公司成交活跃,买卖不易被自己的交易推动价格,披露和研究覆盖也更充分。代价是小盘股被整体放弃,这一步淘汰了 {{CAPCUT}} 只,是最大的一刀。</dd>
+    <dt>PE 低于 25:不为增长付过高的价格</dt>
+    <dd>PE 是按当前利润计算的回本年数。设上限是为了不让"故事贵"的公司入选。25 是默认值,不是行业公认的分界线。</dd>
+    <dt>隐含 ROE 高于 10%:便宜还要赚钱</dt>
+    <dd>只看低估值会选中"便宜但不赚钱"的公司,也就是价值陷阱。隐含 ROE = PB ÷ PE,等于利润 ÷ 净资产,即每 100 元净资产一年赚多少元。不用财报里的 ROE,是因为 PB 和 PE 在行情接口里能直接取到,全市场口径一致。</dd>
+    <dt>打分:盈利质量权重最高</dt>
+    <dd>ROE 占 0.4,PE 和 PB 各占 0.3。盈利能力决定便宜是否有道理,所以权重最大;PE 看利润便宜不便宜,PB 看资产便宜不便宜,各占一份。三个指标都用 {{N}} 只之内的排名分位,而不是原始数值,这样个别极端值(例如 ROE 高达 {{ROEMAX}}%)不会把其他指标压没。</dd>
+  </dl>
+  <p class="sub" style="margin-top:14px">所有阈值和权重都是默认设定,不是经过回测验证的最优值。它只回答"按这套标准,谁排在前面",不代表这些股票会上涨。局限见页面下方的「使用前要知道」。</p></div>
+</section>
+
+<section>
+  <div class="hd"><h2>筛选流程</h2>
+  <p class="sub">每一步都在前一步的结果上继续淘汰。市值门槛淘汰得最多。</p></div>
+  <div class="bd"><ol class="funnel" id="funnel"></ol></div>
+</section>
+
+<section id="list">
+  <div class="hd"><h2>全部 {{N}} 只</h2>
+  <p class="sub">点表头排序;点股票代码或名称查看百度股市通行情;点地图上的圆或表中其他位置,可以互相定位。</p></div>
+  <div class="bd"><div class="tools">
+    <input id="q" type="search" placeholder="搜索代码或名称" aria-label="搜索代码或名称" autocomplete="off">
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="tw"><table id="t">
+    <thead><tr id="hr"></tr></thead>
+    <tbody></tbody>
+  </table></div></div>
+</section>
+
+<section>
+  <div class="hd"><h2>指标含义</h2>
+  <p class="sub">表中每一列的算法和读法。</p></div>
+  <div class="bd"><div class="cols">
+    <dl>
+      <dt>#</dt><dd>按得分从高到低的排名。</dd>
+      <dt>代码 / 名称</dt><dd>A 股证券代码与简称。</dd>
+      <dt>现价</dt><dd>最新成交价,单位元。</dd>
+      <dt>PE(动态市盈率)</dt><dd>总市值 ÷ 预估全年净利润,可以理解为按当前利润多少年回本。越低越便宜;为负表示亏损,已被剔除。</dd>
+      <dt>PB(市净率)</dt><dd>总市值 ÷ 净资产。低于 1 表示股价低于账面净资产。越低越便宜。</dd>
+    </dl>
+    <dl>
+      <dt>ROE%(隐含净资产收益率)</dt><dd>PB ÷ PE × 100%,即每 100 元净资产一年能赚多少元,衡量盈利能力。越高越好。</dd>
+      <dt>市值(亿)</dt><dd>总市值,单位亿元。筛选要求大于 300 亿,保证规模和流动性。</dd>
+      <dt>年初至今%</dt><dd>今年年初以来的涨跌幅。红色为上涨,绿色为下跌,与 A 股行情软件一致。</dd>
+      <dt>得分</dt><dd>0 到 1 的综合评分,越高越优,算法见下。</dd>
+    </dl>
+  </div></div>
+</section>
+
+<section>
+  <div class="hd"><h2>打分公式</h2></div>
+  <div class="bd"><p class="formula">得分 = <code>0.4 × ROE 分位(高优)</code> + <code>0.3 × PE 分位(低优)</code> + <code>0.3 × PB 分位(低优)</code></p>
+  <p class="sub">分位是在这 {{N}} 只之内的排名位置(0 到 1)。入选股的分布:PE 最低 {{PEMIN}}、中位 {{PEMED}};PB 最低 {{PBMIN}}、中位 {{PBMED}};ROE 最低 {{ROEMIN}}%、中位 {{ROEMED}}%。</p></div>
+</section>
+
+<section>
+  <div class="hd"><h2>使用前要知道</h2></div>
+  <div class="bd"><ul class="cav">
+    <li>部分银行的隐含 ROE 接近筛选线：{{BANKS}}。只有未经四舍五入的数值严格大于 10% 才能通过这一关。</li>
+    <li>300 亿市值门槛淘汰了 {{CAPCUT}} 只小盘股,所以结果只代表大中盘价值股。</li>
+    <li>隐含 ROE 依赖动态 PE。利润暴增的股票(存储、光模块等)会算出 60% 到 {{ROEMAX}}% 的虚高 ROE。</li>
+    <li>周期股在利润高点 PE 很低,可能是价值陷阱。所有阈值都是默认值,可用 <code>--min-cap</code>、<code>--max-pe</code>、<code>--min-roe</code> 调整。</li>
+  </ul></div>
+</section>
+
+<footer>数据来源：{{SOURCE}}；快照时间 {{STAMP}}（北京时间）。仅供参考,不构成投资建议。</footer>
+</div>
+
+<script>
+const D={{DATA}};
+// [rank,code,name,price,pe,pb,roe,cap,ytd,score]
+const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg';
+const COLS=[['#',0],['代码',1],['名称',2],['现价',3],['PE',4],['PB',5],['ROE%',6],['市值(亿)',7],['年初至今%',8],['得分',9]];
+const FUN={{FUN}};
+let sel=null, query='';
+
+/* funnel */
+$('#funnel').innerHTML=FUN.map(([n,a,b])=>`<li><span class="n">${n}</span><span class="bar"><span style="width:${Math.max(n/FUN[0][0]*100,1.5)}%"></span></span><span class="tx">${a}<small>${b}</small></span></li>`).join('');
+
+/* map */
+const W=1000,H=480,M={l:56,r:20,t:20,b:46},X0=0,X1=25,Y0=10,YMAX=50;
+const px=v=>M.l+(v-X0)/(X1-X0)*(W-M.l-M.r), py=v=>H-M.b-(Math.min(v,YMAX)-Y0)/(YMAX-Y0)*(H-M.t-M.b);
+const rad=c=>2.5+Math.sqrt(c/100)*1.35;
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const svg=$('#svg');
+// sweet-spot zone: median
+el('rect',{class:'zone',x:px(X0),y:py(YMAX),width:px({{PEMED}})-px(X0),height:py({{ROEMED}})-py(YMAX)},svg);
+el('text',{class:'zlabel',x:px(X0)+10,y:py(YMAX)+20},svg).textContent='便宜且盈利强:PE 低于中位数 {{PEMED}},ROE 高于中位数 {{ROEMED}}%';
+for(let x=0;x<=25;x+=5){el('line',{class:'grid',x1:px(x),x2:px(x),y1:py(Y0),y2:py(YMAX)},svg);const t=el('text',{x:px(x),y:H-M.b+20,'text-anchor':'middle'},svg);t.textContent=x}
+for(let y=10;y<=50;y+=10){el('line',{class:'grid',x1:px(0),x2:px(25),y1:py(y),y2:py(y)},svg);const t=el('text',{x:M.l-8,y:py(y)+4,'text-anchor':'end'},svg);t.textContent=y+'%'}
+el('line',{class:'axis',x1:px(0),x2:px(25),y1:py(Y0),y2:py(Y0)},svg);
+el('line',{class:'axis',x1:px(0),x2:px(0),y1:py(Y0),y2:py(YMAX)},svg);
+el('text',{x:W-M.r,y:H-8,'text-anchor':'end'},svg).textContent='市盈率 PE(越往左越便宜)';
+el('text',{x:M.l,y:12,'text-anchor':'start'},svg).textContent='';
+const yl=el('text',{x:14,y:(M.t+H-M.b)/2,transform:`rotate(-90 14 ${(M.t+H-M.b)/2})`,'text-anchor':'middle'},svg);yl.textContent='隐含 ROE(越往上越赚钱)';
+const dg=el('g',{},svg), lg=el('g',{},svg);
+const clipped=D.filter(d=>d[6]>YMAX).length;
+$('#clipnote').textContent=clipped?`${clipped} 只 ROE 超过 ${YMAX}%,贴顶显示`:'';
+const dots=[...D].sort((a,b)=>b[7]-a[7]).map(d=>{
+  const c=el('circle',{class:'dot '+(d[8]>=0?'up':'down'),cx:px(d[4]),cy:py(d[6]),r:rad(d[7]),tabindex:-1,'data-r':d[0]},dg);
+  c.addEventListener('mouseenter',e=>tip(d,e));c.addEventListener('mousemove',e=>tip(d,e));c.addEventListener('mouseleave',()=>$('#tip').style.display='none');
+  c.addEventListener('click',()=>pick(d[0],true));
+  return [d,c];
+});
+D.slice(0,8).forEach(d=>{const t=el('text',{class:'nm',x:px(d[4])+rad(d[7])+3,y:py(d[6])+4},lg);t.textContent=d[2]});
+function tip(d,e){const t=$('#tip'),r=$('#map').getBoundingClientRect();
+  t.innerHTML=`<b>${d[2]}</b> ${d[1]}<br>PE ${d[4].toFixed(1)} · PB ${d[5].toFixed(2)} · ROE ${d[6].toFixed(1)}%<br>市值 ${d[7]} 亿 · 年初至今 ${d[8]>0?'+':''}${d[8].toFixed(1)}% · 得分 ${d[9].toFixed(2)}`;
+  t.style.display='block';let x=e.clientX-r.left+14,y=e.clientY-r.top+14;
+  if(x+t.offsetWidth>r.width-6)x=e.clientX-r.left-t.offsetWidth-14;
+  t.style.left=x+'px';t.style.top=y+'px'}
+
+/* table */
+function quoteUrl(code){
+  if(!/^\d{6}$/.test(code))return null;
+  if(/^(4|8|92|6|0|3)/.test(code))return `https://gushitong.baidu.com/stock/ab-${code}`;
+  return null;
+}
+function stockLink(code,text){const url=quoteUrl(code);return url?`<a class="stock-link" href="${url}">${text}</a>`:text}
+$('#hr').innerHTML=COLS.map(([n,i])=>`<th scope="col" data-i="${i}"><button type="button">${n}</button></th>`).join('');
+const tb=$('#t tbody');
+tb.innerHTML=D.map(d=>`<tr data-r="${d[0]}"><td>${d[0]}</td><td>${stockLink(d[1],d[1])}</td><td>${stockLink(d[1],d[2])}</td><td>${d[3].toFixed(2)}</td><td>${d[4].toFixed(2)}</td><td>${d[5].toFixed(2)}</td><td>${d[6].toFixed(2)}</td><td>${d[7]}</td><td class="${d[8]>=0?'u':'d'}">${d[8].toFixed(2)}</td><td><span class="sc">${d[9].toFixed(2)}<i style="width:${Math.round(d[9]*48)}px"></i></span></td></tr>`).join('');
+const byRank={};[...tb.rows].forEach(r=>byRank[r.dataset.r]=r);
+tb.addEventListener('click',e=>{if(e.target.closest('a'))return;const r=e.target.closest('tr');if(r)pick(+r.dataset.r,false)});
+document.querySelectorAll('#hr th').forEach(th=>{const b=th.firstChild,i=+th.dataset.i;let dir=0;
+  b.onclick=()=>{dir=dir===1?-1:1;document.querySelectorAll('#hr th').forEach(o=>o.removeAttribute('aria-sort'));th.setAttribute('aria-sort',dir===1?'ascending':'descending');
+    const key=D.map(d=>d),idx={};D.forEach(d=>idx[d[0]]=d);
+    const rs=[...tb.rows].sort((a,c)=>{const x=idx[a.dataset.r][i],y=idx[c.dataset.r][i];return(typeof x==='string'?x.localeCompare(y,'zh'):x-y)*dir});
+    rs.forEach(r=>tb.appendChild(r))}});
+function pick(rank,scroll){
+  if(sel){byRank[sel].classList.remove('sel');dots.forEach(([d,c])=>d[0]===sel&&c.classList.remove('sel'))}
+  sel=sel===rank&&!scroll?null:rank;
+  if(sel){byRank[sel].classList.add('sel');dots.forEach(([d,c])=>d[0]===sel&&(c.classList.add('sel'),dg.appendChild(c)));
+    if(scroll)byRank[sel].scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+}
+function filt(){const v=query.trim();let n=0;
+  for(const r of tb.rows){const d=D[r.dataset.r-1],ok=!v||d[1].includes(v)||d[2].includes(v);r.hidden=!ok;if(ok)n++}
+  dots.forEach(([d,c])=>c.classList.toggle('dim',!!v&&!(d[1].includes(v)||d[2].includes(v))));
+  $('#cnt').textContent=v?`匹配 ${n} 只`:`共 ${D.length} 只`}
+$('#q').addEventListener('input',e=>{query=e.target.value;filt()});
+filt();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+output
+stock_output
+*.csv
+*.log
+*__pycache__*
+evaluation_results
+.vscode/
+*node_modules*
+history
+.pytest_cache
+
+!skills/_shared/lib/
+!skills/_shared/lib/**/

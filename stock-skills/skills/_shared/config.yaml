@@ -1,0 +1,30 @@
+# Strategy configuration
+strategies:
+  # Set to "all" to load all available strategies or specify a list of strategy names
+  include: "all"
+  # List of strategies to exclude (these will not be loaded even if include is set to "all")
+  exclude:
+    - OvernightHoldingStrategy
+    
+  # Examples:
+  # To include only specific strategies:
+  # include:
+  #   - momentum
+  #   - value
+  #   - growth
+  
+  # To exclude specific strategies:
+  # exclude:
+  #   - experimental_strategy
+  #   - beta_strategy
+
+# Data configuration
+data:
+  max_data_age: 3
+  default_workers: 10
+
+# Cache configuration
+cache:
+  enabled: true
+  directory: "~/.cache/stock"
+  expiration_time: 86400

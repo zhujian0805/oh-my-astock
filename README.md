@@ -1,5 +1,13 @@
 # Oh My Astock
 
+The unified app in `frontend` combines individual research, watchlists, value screening, exchange reports and historical charts. The lab gateway adapter in `frontend/lab` uses the same UI with password authentication and live providers instead of a local DuckDB mirror.
+
+## Stock skills
+
+[`stock-skills/`](stock-skills/README.md) contains the former `zhujian0805/stock-skills` master snapshot at `6bb401e91225e0c448b2c3a152f43f5a217603f3`. Run its documented commands from `cd stock-skills`. Included: shared library, strategies, all 11 skill directories, templates and reports, CLI scripts, database loaders, docs, tests and skill links. The two machine-specific `.claude` files are inactive `.example` templates. PostgreSQL loaders use `PG_HOST`, `PG_USER`, `PG_PASSWORD` and `PG_DATABASE`. Prior Git history remains with the original repository.
+
+The web screen uses rolling PE with the original 40/30/30 weights. Both dated HTML reports are bundled from the imported project. The watchlist uses sliding Pearson correlation within chosen stocks; full-cache scans, DTW and the full Python strategy suite are available via the CLI.
+
 A comprehensive Python library for managing Chinese stock data using DuckDB and akshare API. Provides efficient data fetching, storage, and querying capabilities with a focus on historical stock price data and smart synchronization.
 
 ## Overview

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title · 支撑与压力</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#edf2f5;color:#182f42;font:1rem/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main {max-width:64rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+header {display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:1rem;background:#17354a;color:white;padding:clamp(1.25rem,4vw,3rem);border-radius:1rem 1rem 0 0}
+h1,h2,h3,p {margin:0} h1 {font-size:clamp(1.75rem,4vw,2.5rem);line-height:1.2;margin:.4rem 0}
+header h2 {font-size:clamp(1.5rem,4vw,2.2rem)} article {margin-block:1.75rem 3rem} nav {display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin-top:1rem} nav a {color:#185e88;padding:.4rem 0} .unavailable {background:white;padding:1.25rem;border-radius:.65rem;overflow-wrap:anywhere}
+header strong {display:block;font-size:2.5rem;line-height:1.2} header small {color:#c7e4ed}
+article {container-type:inline-size}
+.signals {display:grid;gap:1rem;margin-block:1.5rem}
+@container (min-width:38rem) {.signals {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.signal.left {background:#e2f1ec} .signal.right {background:#e9eff8}
+.signal strong {display:block;margin-block:.6rem .25rem}
+.quote {background:white;padding:1rem 1.5rem;border-block-end:1px solid #dce4e7}
+.prices {display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.75rem;margin:.5rem 0 0}
+.prices dt {color:#486071;font-size:.88rem} .prices dd {margin:0;font-size:1.2rem;font-weight:650}
+.zones {display:grid;gap:1rem;margin:1.5rem 0}
+section {background:white;border-radius:.65rem;padding:1rem;min-width:0} h3 {font-size:1.2rem}
+section h3 {border-inline-start:.35rem solid #087770;padding-inline-start:.6rem} section+section h3 {border-color:#945223}
+.scroll {overflow:auto;margin-top:1rem} .scroll:focus-visible {outline:2px solid #185e88}
+table {width:100%;border-collapse:collapse;white-space:nowrap} td,th {padding:.65rem .35rem;border-bottom:1px solid #dce4e7;text-align:right}
+th:first-child,td[colspan],th:last-child,td:last-child {text-align:left} thead {color:#486071;font-size:.88rem}
+td:last-child {white-space:normal;min-inline-size:12rem;padding-inline-start:.8rem}
+aside,footer {margin-top:1rem} aside p {max-width:58ch;margin-top:.35rem} footer {color:#486071;font-size:.88rem}
+</style></head>
+<body><main><h1>支撑与压力 · $title</h1>$nav$panels</main></body></html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>哪些 A 股像大有能源？｜全市场相似股筛选</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#e8edeb; color:#15202b; font:16px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif }
+  main { max-width:1100px; margin:auto; padding:32px clamp(16px,4vw,48px) 60px }
+  a { color:#2f4b73; text-underline-offset:.2em }
+  :focus-visible { outline:3px solid #2f4b73; outline-offset:3px }
+  header { margin:32px 0 22px }
+  h1,h2 { font-family:"Songti SC","Noto Serif SC",serif; line-height:1.3 }
+  h1 { margin:.25em 0; font-size:clamp(29px,5vw,47px) }
+  header p { max-width:44em; margin:.4em 0 }
+  time,small,footer { color:#4b5a68 }
+  .scroll { overflow:auto; background:#f5f7f6; border:1px solid #c9d2cf }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; white-space:nowrap }
+  th,td { text-align:right; padding:.55em .85em; border-bottom:1px solid #c9d2cf }
+  th:nth-child(2) { text-align:left }
+  thead th { background:#243b55; color:white; font-size:.9em }
+  tbody.reference { background:#d7e3ed; font-weight:650 }
+  small { font-size:.8em; font-weight:400 }
+  section { margin-top:32px; max-width:50em }
+  section p { margin:.55em 0 }
+  footer { margin-top:28px; font-size:.87em }
+</style>
+</head>
+<body><main>
+<nav aria-label="站内导航"><a href="/">A 股价值筛选首页</a></nav>
+<header>
+  <time datetime="{{date}}">{{date}} 收盘（北京时间）</time>
+  <h1>哪些 A 股像大有能源？</h1>
+  <p>从沪深北 <b>{{total}}</b> 只 A 股中找到 <b>{{count}} 只</b>。不分行业，比较亏损状态、股价、市值、市净率，以及近一个月的波动和换手。第一行是大有能源，可与下方每只股票直接比较。</p>
+</header>
+<div class="scroll" tabindex="0" role="region" aria-label="相似度排名；小屏幕可左右滚动">
+<table aria-label="按属性接近程度排列的全部股票">
+  <thead><tr><th>排名</th><th>股票 / 代码</th><th>股价（元）</th><th>总市值（亿）</th><th>市净率</th><th>20 日波动</th><th>20 日换手中位数</th><th>60 日大涨跌天数</th></tr></thead>
+  <tbody class="reference">{{base}}</tbody>
+  <tbody id="matches">{{rows}}</tbody>
+</table></div>
+<section><h2>怎样才算相似？</h2>
+  <p>全市场包括沪市 {{sh}} 只、深市 {{sz}} 只、北交所 {{bj}} 只。{{unusable}} 只因无成交或价格、估值、市值数据不可用未参与比较。</p>
+  <p>先筛选市盈率为负、股价 2.50–10 元、总市值 60–220 亿元、市净率 2.3–9.5 倍的股票。除大有能源外，共 {{candidates}} 只通过初筛；其中 {{missing}} 只缺少同期完整的 20 日序列。</p>
+  <p>{{start}} 至 {{date}}，要求日涨跌幅标准差为基准的 0.65–1.55 倍、换手率中位数为基准的 0.5–2 倍。换手按当前流通股本估算。</p>
+  <p>排名按各项数值与基准之比的对数绝对值加权，差距越小越靠前。波动、换手各占 25%，市值、市净率各占 20%，股价占 10%。</p>
+  <p>最后一列单独统计近 60 个交易日单日涨跌幅绝对值达到 7% 的天数，不参与排名；“—”表示窗口不完整。属性接近不代表涨跌方向相同。</p>
+</section>
+<footer>行情来源：<a href="https://finance.sina.com.cn/stock/">新浪财经</a>全市场快照、<a href="https://gu.qq.com/sh600403">腾讯自选股</a>前复权日线。此页为收盘快照，不构成投资建议。</footer>
+</main></body></html>
