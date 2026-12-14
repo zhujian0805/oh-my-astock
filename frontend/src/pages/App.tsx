@@ -43,7 +43,7 @@ const App: React.FC = () => {
           />
         }
       >
-        {ActiveComponent ? <ActiveComponent /> : <div>No content</div>}
+        {ActiveComponent ? <ActiveComponent key={activeMenuId} onNavigate={setActiveMenu} /> : <div>No content</div>}
       </Layout>
     </ErrorBoundary>
   );

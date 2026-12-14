@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-npm run build
+VITE_LAB=true VITE_API_TIMEOUT=30000 npm run build
 lab=(kubectl --context k3s-lab -n astock-preview)
-kubectl --context k3s-lab create namespace astock-preview --dry-run=client -o yaml | "${lab[@]}" apply -f -
-files=(--from-file=dist/strategy.html)
-for asset in dist/assets/[Ss]trategy-* dist/assets/{index.es,purify.es}-*.js; do
-  files+=(--from-file="$asset")
-done
-# Bundled libraries may contain control characters that an apply patch cannot encode as YAML text.
-"${lab[@]}" create configmap strategy-report-site "${files[@]}" --dry-run=client -o json |
-  python3 -c 'import base64, json, sys
-doc = json.load(sys.stdin)
-binary = doc.setdefault("binaryData", {})
-for name, text in doc.pop("data", {}).items():
-    binary[name] = base64.b64encode(text.encode()).decode()
-json.dump(doc, sys.stdout)' |
+# The lab gateway manages HTTPS, the namespace and the ClusterIP Service.
+"${lab[@]}" get svc strategy >/dev/null
+"${lab[@]}" get secret strategy-login -o name >/dev/null
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+if [[ -n ${LAB_CA_FILE:-} ]]; then
+  cp "$LAB_CA_FILE" "$work/ca.pem"
+else
+  security find-certificate -c 'Activision Blizzard King Root CA' -p /Library/Keychains/System.keychain > "$work/ca.pem"
+fi
+python3 -m zipfile -c "$work/site.zip" dist/index.html dist/assets lab/login.html
+"${lab[@]}" create configmap astock-bundle --from-file="$work/site.zip" --dry-run=client -o json |
+  "${lab[@]}" apply --server-side -f -
+"${lab[@]}" create configmap astock-dashboard --from-file=lab/dashboard.py --from-file=lab/market.py --from-file="$work/ca.pem" --dry-run=client -o json |
   "${lab[@]}" apply --server-side -f -
 "${lab[@]}" apply -f lab/strategy.yaml
 "${lab[@]}" rollout restart deployment/strategy
 "${lab[@]}" rollout status deployment/strategy --timeout=120s
-"${lab[@]}" get svc strategy
+"${lab[@]}" get httproute strategy

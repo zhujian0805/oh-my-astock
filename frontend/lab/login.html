@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>登录 · A 股研判</title>
+    <style>
+      body {
+        margin: 0;
+        background: #f2f5f9;
+        color: #162e47;
+        font:
+          1rem/1.6 'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+      main {
+        width: min(25rem, 92vw);
+        box-sizing: border-box;
+        padding: clamp(22px, 5vw, 38px);
+        background: white;
+        border-radius: 18px;
+        box-shadow:
+          0 1px 3px #162e4710,
+          0 12px 48px #162e4710;
+      }
+      h1 {
+        font-size: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 24px;
+      }
+      label,
+      p {
+        color: #526780;
+        font-size: 0.92rem;
+      }
+      input,
+      button {
+        font: inherit;
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #8a9eb5;
+        border-radius: 8px;
+        min-height: 48px;
+        padding: 8px 12px;
+        margin: 6px 0 18px;
+      }
+      button {
+        color: white;
+        background: #2058c4;
+        border-color: #2058c4;
+        cursor: pointer;
+        margin-bottom: 0;
+        font-weight: bold;
+      }
+      button:hover {
+        background: #17469e;
+      }
+      :focus-visible {
+        outline: 3px solid #2058c4;
+        outline-offset: 3px;
+      }
+      #error {
+        color: #b32c3a;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>
+        <svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38" fill="none">
+          <rect width="38" height="38" rx="10" fill="#215ed5" />
+          <path d="M9 28v-5m7 5V17m7 11v-8m6 8V13" stroke="#94c7ff" stroke-width="3" />
+          <path
+            d="m7 20 9-9 6 4 9-9"
+            stroke="white"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          /></svg
+        >A 股研判
+      </h1>
+      <form action="/session" method="post">
+        <label for="password">访问密码</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          autocomplete="current-password"
+          required
+          maxlength="128"
+        />
+        <p id="error" role="alert" hidden>密码不正确，请重新输入。</p>
+        <button type="submit">登录</button>
+      </form>
+    </main>
+    <script>
+      if (location.search === '?error=1') {
+        document.getElementById('error').hidden = false;
+        const field = document.getElementById('password');
+        field.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-describedby', 'error');
+        field.focus();
+        field.oninput = () => {
+          field.removeAttribute('aria-invalid');
+          field.removeAttribute('aria-describedby');
+          document.getElementById('error').hidden = true;
+        };
+      }
+    </script>
+  </body>
+</html>

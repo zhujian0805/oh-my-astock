@@ -8,6 +8,7 @@ import StockPrices from '../pages/StockPrices';
 import StockMarketOverviewPage from '../pages/StockMarketOverviewPage';
 import Home from '../pages/Home';
 import Strategy from '../pages/Strategy';
+import { ValueScreen, Watchlist } from '../pages/StockTools';
 
 /**
  * Available menu items
@@ -19,7 +20,9 @@ export const menuItems: MenuItem[] = [
     label: '首页',
     component: Home,
   },
-  { id: 'strategy', label: '左右侧策略', component: Strategy },
+  { id: 'strategy', label: '个股综合研判', component: Strategy },
+  { id: 'watch', label: '自选对比', component: Watchlist },
+  { id: 'screen', label: '价值选股', component: ValueScreen },
   {
     id: 'market',
     label: '股市数据',

@@ -1,14 +1,53 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: strategy-nginx
+  name: astock-nginx
 data:
   default.conf: |
+    limit_req_zone $binary_remote_addr zone=signins:1m rate=10r/m;
     server {
       listen 8080;
       root /srv;
-      index strategy.html;
-      location /assets/ { alias /srv/; }
+      index index.html;
+      absolute_redirect off;
+      auth_request /auth;
+      add_header Cache-Control "private, no-store" always;
+      add_header Referrer-Policy no-referrer always;
+      add_header X-Frame-Options SAMEORIGIN always;
+      client_max_body_size 1k;
+      gzip on;
+      gzip_types text/css application/javascript application/json;
+      location = /auth {
+        internal;
+        auth_request off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_pass http://127.0.0.1:8001/auth;
+      }
+      location = /health {
+        auth_request off;
+        proxy_pass http://127.0.0.1:8001/health;
+      }
+      location = /login {
+        auth_request off;
+        try_files /login.html =404;
+      }
+      location = /session {
+        auth_request off;
+        limit_req zone=signins burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8001;
+      }
+      location = /logout {
+        auth_request off;
+        proxy_pass http://127.0.0.1:8001;
+      }
+      location /api/ {
+        proxy_pass http://127.0.0.1:8001;
+      }
+      location / { error_page 401 = @signin; }
+      location @signin { return 302 /login; }
+      location = /strategy.html { return 302 /?view=strategy; }
       location ~ "^/flow/(sh6[0-9]{5}|sz[03][0-9]{5})$" {
         limit_except GET { deny all; }
         rewrite ^/flow/(.*)$ /quotes_service/api/json_v2.php/MoneyFlow.ssi_ssfx_flzjtj?daima=$1? break;
@@ -36,27 +75,39 @@ spec:
     spec:
       automountServiceAccountToken: false
       nodeSelector: {kubernetes.io/hostname: lab-control}
+      initContainers:
+        - name: extract
+          image: public.ecr.aws/docker/library/python:3.13-slim-bookworm
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, zipfile, -e, /bundle/site.zip, /srv]
+          volumeMounts:
+            - {name: bundle, mountPath: /bundle, readOnly: true}
+            - {name: site, mountPath: /srv}
       containers:
+        - name: dashboard
+          image: public.ecr.aws/docker/library/python:3.13-slim-bookworm
+          imagePullPolicy: IfNotPresent
+          command: [python, -B, /app/dashboard.py]
+          securityContext: {runAsUser: 65534, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
+          volumeMounts:
+            - {name: dashboard, mountPath: /app, readOnly: true}
+            - {name: auth, mountPath: /auth, readOnly: true}
         - name: nginx
           image: nginx:stable-alpine
           imagePullPolicy: IfNotPresent
           readinessProbe:
-            httpGet: {path: /strategy.html, port: 8080}
+            httpGet: {path: /health, port: 8080}
           volumeMounts:
             - {name: site, mountPath: /srv, readOnly: true}
             - {name: config, mountPath: /etc/nginx/conf.d, readOnly: true}
       volumes:
+        - name: bundle
+          configMap: {name: astock-bundle}
         - name: site
-          configMap: {name: strategy-report-site}
+          emptyDir: {}
+        - name: dashboard
+          configMap: {name: astock-dashboard}
+        - name: auth
+          secret: {secretName: strategy-login}
         - name: config
-          configMap: {name: strategy-nginx}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: strategy
-spec:
-  type: NodePort
-  selector: {app: strategy}
-  ports:
-    - {port: 80, targetPort: 8080}
+          configMap: {name: astock-nginx}

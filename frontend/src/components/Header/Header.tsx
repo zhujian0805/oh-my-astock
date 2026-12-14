@@ -9,20 +9,25 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ items, activeId, onSelect }) => {
   return (
-    <header className="bg-white dark:bg-gray-800 shadow-md h-16 flex items-center px-6 z-50 relative shrink-0">
-      <div className="text-xl font-bold mr-10 text-gray-900 dark:text-white flex items-center">
+    <header className="bg-white dark:bg-gray-800 shadow-sm min-h-16 flex flex-wrap items-center px-3 md:px-6 py-2 z-50 relative shrink-0">
+      <div className="text-xl font-bold md:mr-10 text-gray-900 dark:text-white flex items-center">
         Oh My Astock
       </div>
-      <nav className="flex space-x-2 h-full items-center">
+      <nav
+        aria-label="主导航"
+        className="flex flex-wrap md:space-x-2 items-center order-last md:order-none w-full md:w-auto text-sm md:text-base"
+      >
         {items.map((item) => (
-          <NavMenuItem
-            key={item.id}
-            item={item}
-            activeId={activeId}
-            onSelect={onSelect}
-          />
+          <NavMenuItem key={item.id} item={item} activeId={activeId} onSelect={onSelect} />
         ))}
       </nav>
+      {import.meta.env.VITE_LAB && (
+        <form method="post" action="/logout" className="ml-auto">
+          <button className="px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-blue-700">
+            退出登录
+          </button>
+        </form>
+      )}
     </header>
   );
 };
@@ -33,18 +38,27 @@ const NavMenuItem: React.FC<{
   onSelect: (id: string) => void;
 }> = ({ item, activeId, onSelect }) => {
   const [isOpen, setIsOpen] = useState(false);
-  
+
   // Check if this item or any of its children is active
-  const isActive = item.id === activeId || item.children?.some(child => child.id === activeId);
+  const isActive = item.id === activeId || item.children?.some((child) => child.id === activeId);
 
   if (item.children) {
     return (
-      <div 
+      <div
         className="relative h-full flex items-center"
-        onMouseEnter={() => setIsOpen(true)}
-        onMouseLeave={() => setIsOpen(false)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setIsOpen(false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setIsOpen(false);
+            e.currentTarget.querySelector('button')?.focus();
+          }
+        }}
       >
         <button
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(!isOpen)}
           className={`px-3 py-2 rounded-md transition-colors font-medium flex items-center gap-1 ${
             isActive
               ? 'text-blue-600 dark:text-blue-400'
@@ -62,7 +76,7 @@ const NavMenuItem: React.FC<{
           </svg>
         </button>
         {isOpen && (
-          <div className="absolute top-[80%] left-0 w-48 bg-white dark:bg-gray-800 shadow-xl rounded-md py-1 border border-gray-100 dark:border-gray-700">
+          <div className="absolute top-full right-0 md:left-0 w-44 bg-white dark:bg-gray-800 shadow-xl rounded-md py-1 border border-gray-100 dark:border-gray-700">
             {item.children.map((child) => (
               <button
                 key={child.id}

@@ -65,6 +65,7 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
+    if (error.response?.status === 401 && import.meta.env.VITE_LAB) window.location.assign('/login');
     const config = error.config as AxiosRequestConfig & { retry?: number };
 
     // Initialize retry counter

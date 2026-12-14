@@ -15,12 +15,14 @@ import { useHistoricalData } from '@/hooks/useHistoricalData';
 import { formatDate } from '@/utils/formatters';
 
 const StockPrices: React.FC = () => {
-  const [selectedStock, setSelectedStock] = useState<Stock | null>(null);
+  const [selection, setSelectedStock] = useState<Stock | null>(null);
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
 
   // Fetch stocks list
   const { stocks, isLoading: stocksLoading, error: stocksError } = useStocks();
+  const saved = sessionStorage.getItem('astock:code') || '600519';
+  const selectedStock = selection ?? stocks.find((s) => s.code === saved) ?? null;
 
   // Fetch historical data for selected stock
   const {
@@ -55,7 +57,7 @@ const StockPrices: React.FC = () => {
           <StockSelector
             stocks={stocks}
             selectedStock={selectedStock}
-            onSelect={setSelectedStock}
+            onSelect={(stock) => {sessionStorage.setItem('astock:code',stock.code);setSelectedStock(stock);}}
             isLoading={stocksLoading}
             error={stocksError}
           />

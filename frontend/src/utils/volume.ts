@@ -46,7 +46,7 @@ export async function fetchFlows(code: string, signal: AbortSignal) {
   const params = new URLSearchParams({
     secid: `${code.startsWith('6') ? 1 : 0}.${code}`,
     klt: '101',
-    lmt: '120',
+    lmt: '250',
     fields1: 'f1,f2,f3,f7',
     fields2: 'f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63',
   });

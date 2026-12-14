@@ -30,7 +30,8 @@ export function useMenu(items: MenuItem[]): UseMenuReturn {
     if (typeof window === 'undefined') {
       return DEFAULT_MENU_ID;
     }
-    return sessionStorage.getItem(MENU_STATE_KEY) || DEFAULT_MENU_ID;
+    const view = new URLSearchParams(window.location.search).get('view');
+    return view || sessionStorage.getItem(MENU_STATE_KEY) || DEFAULT_MENU_ID;
   });
 
   // Validate that active menu ID exists in items (recursively)
@@ -42,6 +43,7 @@ export function useMenu(items: MenuItem[]): UseMenuReturn {
     (id: string) => {
       // Validate menu ID exists
       if (findItem(items, id)) {
+        window.history.replaceState(null, '', window.location.pathname);
         setActiveMenuIdState(id);
         sessionStorage.setItem(MENU_STATE_KEY, id);
       }

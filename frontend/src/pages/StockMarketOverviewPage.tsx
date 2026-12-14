@@ -58,16 +58,16 @@ const StockMarketOverviewPage: React.FC = () => {
   const ActiveComponent = activeItem?.component || null;
 
   return (
-    <div className="flex h-full w-full dark:bg-gray-900 transition-colors duration-200">
+    <div className="flex flex-col md:flex-row h-full w-full dark:bg-gray-900 transition-colors duration-200">
       {/* Left Sidebar */}
-      <aside className="w-48 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex-shrink-0 flex flex-col transition-colors duration-200">
+      <aside className="md:w-48 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex-shrink-0 flex flex-col transition-colors duration-200">
         <div className="p-4 border-b border-gray-200 dark:border-gray-700">
           <h2 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wide">
             股票市场总貌
           </h2>
         </div>
         <nav className="flex-1 p-2">
-          <div className="space-y-1">
+          <div className="grid grid-cols-2 md:block md:space-y-1">
             {overviewMenuItems.map((item) => (
               <button
                 key={item.id}
@@ -86,9 +86,9 @@ const StockMarketOverviewPage: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-hidden">
+      <div className="flex-1 min-w-0 overflow-auto">
         {ActiveComponent ? <ActiveComponent /> : <div className="flex items-center justify-center h-full text-gray-500 dark:text-gray-400">No content</div>}
-      </main>
+      </div>
     </div>
   );
 };

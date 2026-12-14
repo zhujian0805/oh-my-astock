@@ -1,29 +1,14 @@
-import { useEffect, useState } from 'react';
-import { amount, compareFilings, Filing, getFilings, metrics } from '../utils/fundamentals';
+import { amount, metrics } from '../utils/fundamentals';
+import type { Research } from '../utils/useResearch';
 import Trend from './Trend';
 
-type Props = { code: string; historyDate?: string; quote?: string[] };
+type Props = { research: Research; historyDate?: string; quote?: string[] };
 
-export default function Fundamentals({ code, historyDate, quote }: Props) {
-  const [rows, setRows] = useState<Filing[]>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setFailed(false);
-    getFilings(code, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setRows(data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [code, attempt]);
-  const asOf =
-    historyDate ??
-    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
-  const { current, previous } = compareFilings(rows ?? [], asOf);
+export default function Fundamentals({ research, historyDate, quote }: Props) {
+  const {
+    reports: { data: rows, failed, retry },
+    financials: { current, previous },
+  } = research;
   return (
     <section id="fundamentals" aria-label="公司基本面">
       <div className="st-line">
@@ -49,14 +34,11 @@ export default function Fundamentals({ code, historyDate, quote }: Props) {
         </>
       )}
       {historyDate && (
-        <p>
-          按 {historyDate}{' '}
-          当天及之前的公告日筛选，含当日盘后公告；不展示当前估值。历史财报可能经过追溯调整。
-        </p>
+        <p>按 {historyDate} 当天及之前的公告日筛选，含当日盘后公告。历史财报可能经过追溯调整。</p>
       )}
       {failed ? (
         <p role="alert">
-          财报暂时无法加载。 <button onClick={() => retry((n) => n + 1)}>重试财报</button>
+          财报暂时无法加载。 <button onClick={retry}>重试财报</button>
         </p>
       ) : !rows ? (
         <p role="status">正在查询财报…</p>
@@ -68,7 +50,7 @@ export default function Fundamentals({ code, historyDate, quote }: Props) {
             {current.ORG_TYPE === '银行'
               ? '银行重点看贷款质量、拨备和资本缓冲。'
               : '先看营收和扣非利润是否同步增长，再核对现金流和负债。'}{' '}
-            利润和现金流按年初至报告期末累计，增速与上年同期相比。
+            除单季指标外，利润和现金流按年初至报告期末累计，增速与上年同期相比。
           </p>
           <p>
             <Trend delta={1}>增长</Trend> · <Trend delta={-1}>下降</Trend> ·{' '}
@@ -78,17 +60,17 @@ export default function Fundamentals({ code, historyDate, quote }: Props) {
           <table className="st-finance">
             <thead>
               <tr>
-                <th>指标</th>
-                <th>{current.REPORT_DATE_NAME}</th>
-                <th>{previous?.REPORT_DATE_NAME ?? '上年同期'}</th>
-                <th>怎么看</th>
+                <th scope="col">指标</th>
+                <th scope="col">{current.REPORT_DATE_NAME}</th>
+                <th scope="col">{previous?.REPORT_DATE_NAME ?? '上年同期'}</th>
+                <th scope="col">怎么看</th>
               </tr>
             </thead>
             <tbody>
               {metrics(current.ORG_TYPE).map(([key, label, unit, hint]) => {
                 const now = current[key];
                 const prior = previous?.[key];
-                const growth = key.endsWith('TZ');
+                const growth = key.endsWith('TZ') || key.endsWith('_YOY');
                 const delta = growth
                   ? now
                   : now == null || prior == null
