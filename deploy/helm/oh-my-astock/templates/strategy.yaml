@@ -1,3 +1,8 @@
+{{- $mode := ternary "sso" "static" (ne .Values.gatewayUser "") }}
+{{- if hasKey .Values.auth "mode" }}{{ $mode = .Values.auth.mode }}{{ end }}
+{{- if not (has $mode (list "sso" "static" "none")) }}{{ fail "auth.mode must be sso, static or none" }}{{ end }}
+{{- if and (eq $mode "sso") (not .Values.gatewayUser) }}{{ fail "gatewayUser is required for SSO" }}{{ end }}
+{{- if and (ne $mode "sso") .Values.gatewayUser }}{{ fail "gatewayUser requires SSO" }}{{ end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -29,7 +34,7 @@ data:
         proxy_pass http://127.0.0.1:8001/health;
       }
       location = /login {
-        {{- if .Values.gatewayUser }}
+        {{- if ne $mode "static" }}
         return 302 /;
         {{- else }}
         auth_request off;
@@ -102,11 +107,14 @@ spec:
           env:
             - {name: STRATEGY_GATEWAY_USER, value: {{ .Values.gatewayUser | quote }}}
             - {name: STRATEGY_LOGOUT_URL, value: {{ required "logoutURL required for gateway SSO" .Values.logoutURL | quote }}}
+          {{- else if eq $mode "none" }}
+          env:
+            - {name: STRATEGY_AUTH_MODE, value: none}
           {{- end }}
           securityContext: {runAsUser: 65534, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
           volumeMounts:
             - {name: dashboard, mountPath: /app, readOnly: true}
-            {{- if not .Values.gatewayUser }}
+            {{- if eq $mode "static" }}
             - {name: auth, mountPath: /auth, readOnly: true}
             {{- end }}
         - name: nginx
@@ -124,7 +132,7 @@ spec:
           emptyDir: {}
         - name: dashboard
           configMap: {name: astock-dashboard}
-        {{- if not .Values.gatewayUser }}
+        {{- if eq $mode "static" }}
         - name: auth
           secret: {secretName: strategy-login}
         {{- end }}
