@@ -71,10 +71,16 @@ spec:
     matchLabels: {app: strategy}
   template:
     metadata:
+      {{- with .Values.bundleRevision }}
+      annotations:
+        strategy.bundle/revision: {{ . | quote }}
+      {{- end }}
       labels: {app: strategy}
     spec:
       automountServiceAccountToken: false
-      nodeSelector: {kubernetes.io/hostname: lab-control}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ . | toJson }}
+      {{- end }}
       initContainers:
         - name: extract
           image: public.ecr.aws/docker/library/python:3.13-slim-bookworm
