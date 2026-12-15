@@ -1,2 +1,4 @@
 nodeSelector: {}
 bundleRevision: ""
+gatewayUser: ""
+logoutURL: ""
