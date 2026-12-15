@@ -2,3 +2,5 @@ nodeSelector: {}
 bundleRevision: ""
 gatewayUser: ""
 logoutURL: ""
+# When omitted, preserve the existing gatewayUser => sso, otherwise static behavior.
+auth: {}

@@ -8,7 +8,13 @@ VITE_LAB=true VITE_API_TIMEOUT=30000 npm run build
 lab=(kubectl --context k3s-lab -n astock-preview)
 # The lab gateway manages HTTPS, the namespace and the ClusterIP Service.
 "${lab[@]}" get svc strategy >/dev/null
-"${lab[@]}" get secret strategy-login -o name >/dev/null
+if [[ ${1:-} != --bundle-only ]]; then
+  rendered=$(helm template strategy ../deploy/helm/oh-my-astock -n astock-preview \
+    -f "${STRATEGY_VALUES:-../../k8s-lab/apps/oh-my-astock/values.yaml}")
+  if [[ $rendered == *'secretName: strategy-login'* ]]; then
+    "${lab[@]}" get secret strategy-login -o name >/dev/null
+  fi
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 if [[ -n ${LAB_CA_FILE:-} ]]; then
@@ -25,8 +31,7 @@ if [[ ${1:-} == --bundle-only ]]; then
   echo 'Update bundleRevision in the deployment repository to roll out the bundle.'
   exit 0
 fi
-helm template strategy ../deploy/helm/oh-my-astock -n astock-preview \
-  -f "${STRATEGY_VALUES:-../../k8s-lab/apps/oh-my-astock/values.yaml}" | "${lab[@]}" apply -f -
+printf '%s\n' "$rendered" | "${lab[@]}" apply -f -
 "${lab[@]}" rollout restart deployment/strategy
 "${lab[@]}" rollout status deployment/strategy --timeout=120s
 "${lab[@]}" get httproute strategy
