@@ -1,0 +1,18 @@
+name = "oh-my-astock"
+main = "worker.js"
+compatibility_date = "2026-04-01"
+workers_dev = true
+preview_urls = false
+# Keep the Azure origin configured on the deployed Worker during frontend updates.
+keep_vars = true
+
+# Route all requests for the existing proxied hostname to this Worker.
+[[routes]]
+pattern = "stock.jz.sh.cn/*"
+zone_name = "jz.sh.cn"
+
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"

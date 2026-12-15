@@ -1,0 +1,5 @@
+*
+!.dockerignore
+!Dockerfile
+!azure_api.py
+!market.py

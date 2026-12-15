@@ -1,0 +1,55 @@
+"""Serve the personal dashboard API behind the Cloudflare Worker."""
+
+import hmac
+import json
+import os
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+import market
+
+
+class MarketAPI(BaseHTTPRequestHandler):
+    def reply(self, status, data=None):
+        body = json.dumps(data, ensure_ascii=False).encode() if data is not None else b""
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path == "/health":
+            return self.reply(204)
+
+        provided = self.headers.get("X-Astock-Origin-Key", "").encode()
+        if not hmac.compare_digest(provided, self.server.origin_key):
+            return self.reply(403)
+
+        try:
+            symbol = re.fullmatch(r"/flow/(sh6[0-9]{5}|sz[03][0-9]{5})", url.path)
+            if symbol:
+                result = json.loads(market.fetch(
+                    "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssi_ssfx_flzjtj",
+                    {"daima": symbol[1]},
+                ))
+            else:
+                result = market.api(url.path, parse_qs(url.query))
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+            self.log_error("Market data unavailable: %s", error)
+            return self.reply(502, {"error": "Market data unavailable"})
+
+        return self.reply(404) if result is None else self.reply(200, result)
+
+
+if __name__ == "__main__":
+    key = os.environ.get("ASTOCK_ORIGIN_KEY")
+    if not key:
+        raise SystemExit("ASTOCK_ORIGIN_KEY is required")
+    server = ThreadingHTTPServer(("0.0.0.0", 8080), MarketAPI)
+    server.origin_key = key.encode()
+    server.serve_forever()
