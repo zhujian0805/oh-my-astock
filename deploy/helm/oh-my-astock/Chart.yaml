@@ -1,0 +1,4 @@
+apiVersion: v2
+name: oh-my-astock
+version: 0.1.0
+description: Strategy preview using prebuilt site and dashboard ConfigMaps

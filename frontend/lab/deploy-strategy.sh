@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ ${1:-} != --bundle-only ]]; then
+  command -v helm >/dev/null
+fi
 VITE_LAB=true VITE_API_TIMEOUT=30000 npm run build
 lab=(kubectl --context k3s-lab -n astock-preview)
 # The lab gateway manages HTTPS, the namespace and the ClusterIP Service.
@@ -18,7 +21,12 @@ python3 -m zipfile -c "$work/site.zip" dist/index.html dist/assets lab/login.htm
   "${lab[@]}" apply --server-side -f -
 "${lab[@]}" create configmap astock-dashboard --from-file=lab/dashboard.py --from-file=lab/market.py --from-file="$work/ca.pem" --dry-run=client -o json |
   "${lab[@]}" apply --server-side -f -
-"${lab[@]}" apply -f lab/strategy.yaml
+if [[ ${1:-} == --bundle-only ]]; then
+  echo 'Update bundleRevision in the deployment repository to roll out the bundle.'
+  exit 0
+fi
+helm template strategy ../deploy/helm/oh-my-astock -n astock-preview \
+  -f "${STRATEGY_VALUES:-../../k8s-lab/apps/oh-my-astock/values.yaml}" | "${lab[@]}" apply -f -
 "${lab[@]}" rollout restart deployment/strategy
 "${lab[@]}" rollout status deployment/strategy --timeout=120s
 "${lab[@]}" get httproute strategy
