@@ -323,7 +323,7 @@
 .st-quote h2 {
   font-size: 1.55rem;
 }
-.st-quote span {
+.st-quote .st-controls span {
   font-size: 0.8125rem;
   color: var(--st-muted);
   background: var(--st-muted-surface);
@@ -476,15 +476,16 @@
   bottom: 0;
   border-left: 1px dashed var(--st-muted);
 }
-.st-cursor span {
+.st-cursor > span {
   position: absolute;
   top: 0;
   white-space: nowrap;
   border-radius: 5px;
   padding: 5px 9px;
   font-size: 0.8rem;
-  background: #162e47;
-  color: white;
+  background: var(--st-surface);
+  box-shadow: 0 0 0 1px var(--st-control-border);
+  color: var(--st-text);
 }
 #signals {
   scroll-margin-top: 76px;
@@ -602,16 +603,6 @@
 }
 .st-finance td:nth-child(2) {
   font-weight: 600;
-}
-.st-trend {
-  font-weight: 600;
-  color: var(--st-muted);
-}
-.strategy .st-up {
-  color: var(--st-up);
-}
-.strategy .st-down {
-  color: var(--st-down);
 }
 .st-finance td:last-child {
   color: var(--st-muted);

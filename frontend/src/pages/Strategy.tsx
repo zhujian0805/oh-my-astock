@@ -9,6 +9,8 @@ import Volume from './Volume';
 import TradingGuide from './TradingGuide';
 import PriceChart from './PriceChart';
 import { Notices, Risk, Summary, Valuations } from './Research';
+import Trend from './Trend';
+import { trendDirection } from '../utils/formatters';
 
 type ReportData = { bars: Bar[]; name: string; code: string; quote?: string[] };
 const sections = [
@@ -119,9 +121,9 @@ function Report({ bars, name, code, quote }: ReportData) {
                 <span>{research.multiples.current.BOARD_NAME}</span>
               )}
             </div>
-            <div className={change > 0 ? 'st-up' : change < 0 ? 'st-down' : ''}>
-              <b>¥{price(bar.close)}</b> {change > 0 ? '+' : ''}
-              {change.toFixed(2)}%
+            <div className={`st-${trendDirection(change)}`}>
+              <b>¥{price(bar.close)}</b>{' '}
+              <Trend delta={change}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</Trend>
             </div>
           </div>
           <dl className="st-facts">
@@ -233,8 +235,8 @@ function Report({ bars, name, code, quote }: ReportData) {
       <section>
         <h2>多策略交叉验证</h2>
         <div className="st-legend">
-          <b>{run ? `连续 ${Math.abs(run)} 日${run > 0 ? '上涨' : '下跌'}` : '当日持平'}</b>
-          <span>MACD 柱 {macd?.toFixed(3) ?? '—'}</span>
+          <Trend delta={run}>{run ? `连续 ${Math.abs(run)} 日${run > 0 ? '上涨' : '下跌'}` : '当日持平'}</Trend>
+          <span>MACD 柱 <Trend delta={macd}>{macd?.toFixed(3) ?? '—'}</Trend></span>
           <span>RSI14 {rsi?.toFixed(1) ?? '—'}</span>
           <span>
             布林通道 {price(lower)} ～ {price(upper)}

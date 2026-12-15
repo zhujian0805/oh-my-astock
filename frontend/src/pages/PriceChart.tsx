@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Bar, ma, price } from '../utils/strategy';
+import { formatPercent } from '../utils/formatters';
+import Trend from './Trend';
 
 type Props = { bars: Bar[]; i: number; support: number; resistance: number; avg: number };
 
@@ -21,6 +23,8 @@ export default function PriceChart({ bars, i, support, resistance, avg }: Props)
     values.map((v, j) => `${x(j + offset)},${y(v)}`).join(' ');
   const j = Math.min(cursor ?? series.length - 1, series.length - 1);
   const point = series[j];
+  const previous = bars[start + j - 1];
+  const change = previous?.close ? (point.close / previous.close - 1) * 100 : undefined;
   const ticks = [0, 1, 2, 3, 4];
   return (
     <figure className="st-chart">
@@ -115,6 +119,8 @@ export default function PriceChart({ bars, i, support, resistance, avg }: Props)
             <span style={x(j) > 500 ? { right: 4 } : { left: 4 }}>
               {point.date} · ¥{price(point.close)}
               <br />
+              日涨跌 <Trend delta={change}>{change == null ? '—' : formatPercent(change)}</Trend>
+              <br />
               MA20 {j < maStart ? '—' : price(averages[j - maStart])}
             </span>
           </div>
@@ -125,7 +131,7 @@ export default function PriceChart({ bars, i, support, resistance, avg }: Props)
           max={series.length - 1}
           value={j}
           aria-label="逐日查看股价"
-          aria-valuetext={`${point.date} 价格 ${price(point.close)}`}
+          aria-valuetext={`${point.date} 价格 ${price(point.close)}，日涨跌 ${change == null ? '未知' : formatPercent(change)}`}
           onChange={(e) => setCursor(Number(e.target.value))}
           onBlur={() => setCursor(undefined)}
         />

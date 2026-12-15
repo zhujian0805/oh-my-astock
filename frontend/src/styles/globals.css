@@ -6,6 +6,27 @@
 :root:has(> head > meta[name='color-scheme'][content='light']) { color-scheme: light; }
 :root:has(> head > meta[name='color-scheme'][content='dark']) { color-scheme: dark; }
 
+:root {
+  --market-up: #bd3e47;
+  --market-down: #08796b;
+  --market-neutral: #506377;
+}
+
+:root.dark {
+  --market-up: #ff9298;
+  --market-down: #66d8b8;
+  --market-neutral: #aec1d6;
+}
+
+.st-trend {
+  font-weight: 600;
+}
+
+.st-up { color: var(--st-up, var(--market-up)); }
+.st-down { color: var(--st-down, var(--market-down)); }
+.st-flat,
+.st-unknown { color: var(--st-muted, var(--market-neutral)); }
+
 /* ============================================================================
    Global Styles
    ============================================================================ */

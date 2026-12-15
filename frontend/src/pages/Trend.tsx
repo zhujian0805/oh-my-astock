@@ -1,14 +1,8 @@
 import type { ReactNode } from 'react';
+import { trendDirection } from '../utils/formatters';
 
 export default function Trend({ delta, children }: { delta?: number | null; children: ReactNode }) {
-  const direction =
-    delta == null || !Number.isFinite(delta)
-      ? 'unknown'
-      : delta > 0
-        ? 'up'
-        : delta < 0
-          ? 'down'
-          : 'flat';
+  const direction = trendDirection(delta);
   const marker = { up: '↑', down: '↓', flat: '=', unknown: '' }[direction];
   return (
     <span className={`st-trend st-${direction}`}>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { formatPercent } from '../utils/formatters';
 import { getMarket } from '../utils/research';
 import { price } from '../utils/strategy';
+import Trend from './Trend';
 
 function Index({ symbol, name }: { symbol: string; name: string }) {
   const [data, setData] = useState<{ date: string; value: number; delta: number } | null>();
@@ -26,10 +28,7 @@ function Index({ symbol, name }: { symbol: string; name: string }) {
       {data ? (
         <>
           <div className="text-2xl font-semibold tabular-nums mt-1">{price(data.value)}</div>
-          <span className={data.delta > 0 ? 'text-red-600' : 'text-emerald-700'}>
-            {data.delta > 0 ? '+' : ''}
-            {data.delta.toFixed(2)}%
-          </span>
+          <Trend delta={data.delta}>{formatPercent(data.delta)}</Trend>
           <div className="text-xs mt-1 text-gray-500">{data.date}</div>
         </>
       ) : (

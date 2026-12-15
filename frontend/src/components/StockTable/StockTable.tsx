@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { HistoricalPrice } from '../../types';
+import { formatPercent, trendDirection } from '../../utils/formatters';
 
 interface StockTableProps {
   data: HistoricalPrice[];
@@ -49,7 +50,7 @@ const StockTable: React.FC<StockTableProps> = ({ data }) => {
               const prevClose = index < data.length - 1 ? data[index + 1].close_price : row.open_price;
               const change = row.close_price - prevClose;
               const changePercent = (change / prevClose) * 100;
-              const isPositive = change >= 0;
+              const direction = `st-${trendDirection(change)}`;
 
               return (
                 <tr key={row.date} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
@@ -65,14 +66,14 @@ const StockTable: React.FC<StockTableProps> = ({ data }) => {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 text-right">
                     {row.low_price.toFixed(2)}
                   </td>
-                  <td className={`px-6 py-4 whitespace-nowrap text-sm font-medium text-right ${isPositive ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                  <td className={`px-6 py-4 whitespace-nowrap text-sm font-medium text-right ${direction}`}>
                     {row.close_price.toFixed(2)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 text-right">
                     {row.volume.toLocaleString()}
                   </td>
-                  <td className={`px-6 py-4 whitespace-nowrap text-sm text-right ${isPositive ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
-                    {change > 0 ? '+' : ''}{change.toFixed(2)} ({change > 0 ? '+' : ''}{changePercent.toFixed(2)}%)
+                  <td className={`px-6 py-4 whitespace-nowrap text-sm text-right ${direction}`}>
+                    {change > 0 ? '+' : ''}{change.toFixed(2)} ({Number.isFinite(changePercent) ? formatPercent(changePercent) : '—'})
                   </td>
                 </tr>
               );

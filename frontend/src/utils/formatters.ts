@@ -81,6 +81,14 @@ export function formatPercent(value: number, decimals: number = 2): string {
   return `${sign}${value.toFixed(decimals)}%`;
 }
 
+/** Classify a signed change for the A-share color convention. */
+export function trendDirection(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return 'unknown';
+  if (value > 0) return 'up';
+  if (value < 0) return 'down';
+  return 'flat';
+}
+
 export default {
   formatDate,
   formatPrice,

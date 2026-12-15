@@ -39,14 +39,21 @@ export function Summary({
         <div>
           <dt>相对强弱</dt>
           <dd>
-            {excess == null
-              ? '沪深 300 同期数据待补'
-              : `近 20 日${excess >= 0 ? '跑赢' : '跑输'}沪深 300 ${Math.abs(excess).toFixed(2)} 个百分点`}
+            {excess == null ? '沪深 300 同期数据待补' : (
+              <>
+                近 20 日{' '}
+                <Trend delta={excess}>
+                  {excess === 0
+                    ? '与沪深 300 持平'
+                    : `${excess > 0 ? '跑赢' : '跑输'}沪深 300 ${Math.abs(excess).toFixed(2)} 个百分点`}
+                </Trend>
+              </>
+            )}
           </dd>
         </div>
         <div>
           <dt>下行风险</dt>
-          <dd>近 20 日最大回撤 {signed(drawdown)}</dd>
+          <dd>近 20 日最大回撤 <Trend delta={drawdown}>{signed(drawdown)}</Trend></dd>
         </div>
         <div>
           <dt>估值位置</dt>
@@ -59,9 +66,10 @@ export function Summary({
         <div>
           <dt>业绩同比</dt>
           <dd>
-            {current
-              ? `营收 ${amount(current.TOTALOPERATEREVETZ, '%')}，扣非 ${amount(current.KCFJCXSYJLRTZ, '%')}`
-              : '暂无可用财报'}
+            {current ? <>
+              营收 <Trend delta={current.TOTALOPERATEREVETZ}>{amount(current.TOTALOPERATEREVETZ, '%')}</Trend>
+              ，扣非 <Trend delta={current.KCFJCXSYJLRTZ}>{amount(current.KCFJCXSYJLRTZ, '%')}</Trend>
+            </> : '暂无可用财报'}
           </dd>
         </div>
       </dl>
@@ -114,11 +122,11 @@ export function Risk({ research, close }: { research: Research; close: number })
                 <td>
                   <Trend delta={gain}>{signed(gain)}</Trend>
                 </td>
-                <td>{signed(market)}</td>
+                <td><Trend delta={market}>{signed(market)}</Trend></td>
                 <td>
                   <Trend delta={excess}>{signed(excess, '')}</Trend>
                 </td>
-                <td>{signed(drawdown)}</td>
+                <td><Trend delta={drawdown}>{signed(drawdown)}</Trend></td>
                 <td>{amount(volatility, '%')}</td>
               </tr>
             ))}
@@ -161,7 +169,7 @@ export function Risk({ research, close }: { research: Research; close: number })
         </div>
         <output htmlFor="shares drop">
           {valid
-            ? `按 ¥${price(close)} 估算，浮亏 ¥${price(loss)}`
+            ? <>按 ¥{price(close)} 估算，<Trend delta={-loss}>浮亏 ¥{price(loss)}</Trend></>
             : '请输入 1 至 10 亿的整数股数和 0 至 100 之间的正跌幅。'}
         </output>
       </div>

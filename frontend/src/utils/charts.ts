@@ -6,6 +6,7 @@
 
 import { ECharts, EChartsOption } from 'echarts';
 import { HistoricalPrice, ChartData } from '../types';
+import { formatPercent, trendDirection } from './formatters';
 
 // Performance metrics tracking
 let renderStartTime = 0;
@@ -47,9 +48,12 @@ export function getChartOption(chartData: ChartData | null, isMobile: boolean = 
       formatter: (params: any) => {
         if (!Array.isArray(params) || params.length === 0) return '';
         const param = params[0];
+        const previous = chartData.closePrices[param.dataIndex - 1];
+        const change = previous ? (param.value / previous - 1) * 100 : undefined;
         return `<div class="text-sm">
           <div class="font-semibold">${param.axisValue}</div>
-          <div style="color: ${lineColor}">Close: ¥${param.value.toFixed(2)}</div>
+          <div>收盘价：¥${param.value.toFixed(2)}</div>
+          <div class="st-trend st-${trendDirection(change)}">日涨跌：${change == null ? '—' : formatPercent(change)}</div>
         </div>`;
       },
     },
