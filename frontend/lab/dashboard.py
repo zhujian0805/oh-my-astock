@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sys
 import time
@@ -15,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 import market
 
 COOKIE = "__Host-astock"
+GATEWAY_USER = os.environ.get("STRATEGY_GATEWAY_USER")
 LIFETIME = 8 * 3600
 sessions: dict[str, float] = {}
 lock = Lock()
@@ -58,6 +60,10 @@ class Dashboard(BaseHTTPRequestHandler):
         """Accept password form submissions and revoke sessions on logout."""
         if self.headers.get("Sec-Fetch-Site") == "cross-site":
             return self.reply(403)
+        if GATEWAY_USER:
+            if self.path == '/logout':
+                return self.reply(303, location=os.environ['STRATEGY_LOGOUT_URL'])
+            return self.reply(403)
         if self.path == "/logout":
             with lock:
                 sessions.pop(self.session(), None)
@@ -89,8 +95,12 @@ class Dashboard(BaseHTTPRequestHandler):
     def do_GET(self):
         """Handle the internal nginx session check and dashboard data queries."""
         if self.path == "/health":
-            return self.reply(204 if Path("/auth/verifier").is_file() else 503)
-        if sessions.get(self.session(), 0) <= time.monotonic():
+            return self.reply(204 if GATEWAY_USER or Path("/auth/verifier").is_file() else 503)
+        if GATEWAY_USER:
+            # Only the authenticated ingress may reach nginx in this mode.
+            if self.headers.get_all('Remote-User') != [GATEWAY_USER]:
+                return self.reply(403)
+        elif sessions.get(self.session(), 0) <= time.monotonic():
             return self.reply(401)
         if self.path == "/auth":
             return self.reply(204)

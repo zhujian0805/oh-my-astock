@@ -29,8 +29,12 @@ data:
         proxy_pass http://127.0.0.1:8001/health;
       }
       location = /login {
+        {{- if .Values.gatewayUser }}
+        return 302 /;
+        {{- else }}
         auth_request off;
         try_files /login.html =404;
+        {{- end }}
       }
       location = /session {
         auth_request off;
@@ -94,10 +98,17 @@ spec:
           image: public.ecr.aws/docker/library/python:3.13-slim-bookworm
           imagePullPolicy: IfNotPresent
           command: [python, -B, /app/dashboard.py]
+          {{- if .Values.gatewayUser }}
+          env:
+            - {name: STRATEGY_GATEWAY_USER, value: {{ .Values.gatewayUser | quote }}}
+            - {name: STRATEGY_LOGOUT_URL, value: {{ required "logoutURL required for gateway SSO" .Values.logoutURL | quote }}}
+          {{- end }}
           securityContext: {runAsUser: 65534, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
           volumeMounts:
             - {name: dashboard, mountPath: /app, readOnly: true}
+            {{- if not .Values.gatewayUser }}
             - {name: auth, mountPath: /auth, readOnly: true}
+            {{- end }}
         - name: nginx
           image: nginx:stable-alpine
           imagePullPolicy: IfNotPresent
@@ -113,7 +124,23 @@ spec:
           emptyDir: {}
         - name: dashboard
           configMap: {name: astock-dashboard}
+        {{- if not .Values.gatewayUser }}
         - name: auth
           secret: {secretName: strategy-login}
+        {{- end }}
         - name: config
           configMap: {name: astock-nginx}
+{{- if .Values.gatewayUser }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: strategy-gateway-only}
+spec:
+  podSelector: {matchLabels: {app: strategy}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+      ports: [{port: 8080, protocol: TCP}]
+{{- end }}
