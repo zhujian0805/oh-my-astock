@@ -296,8 +296,38 @@ def overview(tool, month=None):
     return {"data": rows, "count": len(rows)}
 
 
+def sina_flow(method, **params):
+    """Read one fixed Sina flow report, including GBK-encoded board names."""
+    raw = fetch(
+        "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow." + method,
+        params,
+        "https://finance.sina.com.cn/",
+    )
+    rows = json.loads(raw.decode("gb18030"))
+    if not isinstance(rows, list):
+        raise TypeError("Invalid fund flow report")
+    return rows
+
+
 def api(path, query):
     """Implement the app's read-only stock and market endpoints."""
+    board = re.fullmatch(r"/api/market/flow/(0|7|8|9|10|11|13)", path)
+    if board or path == "/api/market/industry-flow":
+        return sina_flow(
+            "ssl_bkzj_bk", page=1, num=3000, sort="netamount", asc=0,
+            fenlei=board[1] if board else 0,
+        )
+    series = re.fullmatch(r"/api/market/flow/((?:0|7|8|9|10|11|13)/[a-zA-Z0-9_]{1,32})", path)
+    if series:
+        return sina_flow(
+            "ssl_bkzj_zjlrqs", page=1, num=60, sort="opendate", asc=0, bankuai=series[1]
+        )
+    trades = re.fullmatch(r"/api/market/flow/trades/([1-5])", path)
+    if trades:
+        return sina_flow(
+            "ssl_bkzj_ssggzj", page=trades[1], num=3000, sort="symbol", asc=1,
+            bankuai="", shichang="",
+        )
     flow = re.fullmatch(r"/api/stock-flow/([036][0-9]{5})", path)
     if flow:
         code = flow[1]

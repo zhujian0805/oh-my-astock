@@ -8,6 +8,7 @@ import StockPrices from '../pages/StockPrices';
 import StockMarketOverviewPage from '../pages/StockMarketOverviewPage';
 import Home from '../pages/Home';
 import Strategy from '../pages/Strategy';
+import MoneyFlow from '../pages/MoneyFlow';
 import { ValueScreen, Watchlist } from '../pages/StockTools';
 
 /**
@@ -21,6 +22,7 @@ export const menuItems: MenuItem[] = [
     component: Home,
   },
   { id: 'strategy', label: '个股综合研判', component: Strategy },
+  { id: 'money-flow', label: '资金流向', component: MoneyFlow },
   { id: 'watch', label: '自选对比', component: Watchlist },
   { id: 'screen', label: '价值选股', component: ValueScreen },
   {

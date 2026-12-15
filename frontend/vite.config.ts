@@ -19,6 +19,18 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: path => `/quotes_service/api/json_v2.php/MoneyFlow.ssi_ssfx_flzjtj?daima=${path.slice(6)}`,
       },
+      '^/api/market/(industry-flow|flow/((0|7|8|9|10|11|13)(/[a-zA-Z0-9_]{1,32})?|trades/[1-5]))$': {
+        target: 'https://vip.stock.finance.sina.com.cn',
+        changeOrigin: true,
+        headers: { Referer: 'https://finance.sina.com.cn/' },
+        rewrite: path => {
+          const base = '/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_'
+          const [group, code] = (path.split('/flow/')[1] ?? '0').split('/')
+          if (group === 'trades') return `${base}ssggzj?page=${code}&num=3000&sort=symbol&asc=1&bankuai=&shichang=`
+          if (code) return `${base}zjlrqs?page=1&num=60&sort=opendate&asc=0&bankuai=${group}%2F${code}`
+          return `${base}bk?page=1&num=3000&sort=netamount&asc=0&fenlei=${group}`
+        },
+      },
       '/api': {
         target: process.env.VITE_API_URL || 'http://localhost:8000',
         changeOrigin: true,

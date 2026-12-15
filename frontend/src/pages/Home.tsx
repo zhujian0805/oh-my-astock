@@ -58,6 +58,7 @@ const Home = ({ onNavigate }: { onNavigate: (id: string) => void }) => {
       <h2 className="text-xl font-semibold mt-8 mb-3">研究工具</h2>
       {[
         ['strategy', '个股综合研判', '左右侧信号、估值、财报、资金与风险'],
+        ['money-flow', '资金流向', '行业、概念、地域资金排行与板块轮动'],
         ['watch', '自选对比', '连续涨跌、股息率与走势相似度'],
         ['screen', '价值选股', '市值、估值、隐含 ROE 与历史研究报告'],
         ['market-overview', '股票市场总貌', '交易所概况、地区与行业成交'],
