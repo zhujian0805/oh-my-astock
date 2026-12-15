@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatPercent } from '../utils/formatters';
 import { getMarket } from '../utils/research';
 import { type Bar, price } from '../utils/strategy';
 import { rankValue, similarity, streak, valueScreen } from '../utils/stockTools';
@@ -185,6 +186,9 @@ export function ValueScreen({ onNavigate }: Props) {
 }
 
 type Watch = { code: string; name?: string; bars: Bar[]; yield?: number };
+const watchCodePattern = '(?:[0356][0-9]{5}|15[0-9]{4})';
+const watchListPattern = `${watchCodePattern}(?:[,， ]+${watchCodePattern}){0,9}`;
+const isWatchETF = (code: string) => code.startsWith('5') || code.startsWith('15');
 
 async function dividend(code: string, bar: Bar, signal: AbortSignal) {
   const params = new URLSearchParams({
@@ -224,14 +228,15 @@ export function Watchlist({ onNavigate }: Props) {
       const results = await Promise.all(
         codes.split(',').map(async (code): Promise<Watch> => {
           try {
+            const etf = isWatchETF(code);
             const { bars, quote } = await getMarket(
-              (code.startsWith('6') ? 'sh' : 'sz') + code,
+              (/^[56]/.test(code) ? 'sh' : 'sz') + code,
               ctrl.signal
             );
             const last = bars[bars.length - 1];
             if (bars.length < 2) throw new Error();
             const key = code + last.date;
-            if (!yields.has(key)) {
+            if (!etf && !yields.has(key)) {
               const rate = await dividend(code, last, ctrl.signal).catch(() => undefined);
               if (rate != null) yields.set(key, rate * last.close);
             }
@@ -275,14 +280,15 @@ export function Watchlist({ onNavigate }: Props) {
           }}
         >
           <label htmlFor="codes">
-            沪深 A 股代码，逗号分隔，最多 10 只
+            沪深股票或 ETF 代码，逗号分隔，最多 10 只
             <input
               id="codes"
               name="codes"
               className="w-full"
               defaultValue={codes}
               required
-              pattern="[036][0-9]{5}([,， ]+[036][0-9]{5}){0,9}"
+              pattern={watchListPattern}
+              title="请输入完整的六位股票或 ETF 代码，例如 600403,588060,159915，最多 10 只。"
             />
           </label>
           <button type="submit">保存并对比</button>
@@ -309,13 +315,13 @@ export function Watchlist({ onNavigate }: Props) {
           </label>
         </form>
         <p>
-          第一只为相似度基准。在每只股票近 250 根日线中，寻找与基准最近 {windowDays}{' '}
+          第一只为相似度基准。在每只股票或 ETF 近 250 根日线中，寻找与基准最近 {windowDays}{' '}
           日涨跌幅相关性最高的窗口。连续涨跌含盘中估算，行情每 30 秒刷新。
         </p>
         {!rows.length ? (
           <p role="status">正在查询行情与分红…</p>
         ) : !visible.length ? (
-          <p>暂无符合股息率要求的股票。</p>
+          <p>暂无符合股息率要求的标的。</p>
         ) : (
           <div className="st-table-wrap">
             <table className="st-matrix">
@@ -339,18 +345,25 @@ export function Watchlist({ onNavigate }: Props) {
               </thead>
               <tbody>
                 {visible.map((r) => {
-                  const b = r.bars,
-                    last = b[b.length - 1],
-                    run = streak(b),
-                    change = last ? (last.close / b[b.length - 2].close - 1) * 100 : 0;
+                  const etf = isWatchETF(r.code);
+                  const b = r.bars;
+                  const last = b[b.length - 1];
+                  const previous = b[b.length - 2];
+                  const run = b.length > 1 ? streak(b) : undefined;
+                  const change =
+                    last && previous?.close ? (last.close / previous.close - 1) * 100 : undefined;
                   const base = rows[0] === r,
                     match = base ? undefined : similarity(rows[0].bars, b, windowDays);
                   return (
                     <tr key={r.code}>
                       <th scope="row">
-                        <button onClick={() => inspect(r.code, onNavigate)}>
-                          {r.name} {r.code}
-                        </button>
+                        {etf ? (
+                          <span>{r.name} {r.code}</span>
+                        ) : (
+                          <button onClick={() => inspect(r.code, onNavigate)}>
+                            {r.name} {r.code}
+                          </button>
+                        )}
                       </th>
                       {!last ? (
                         <td colSpan={7}>暂无有效行情</td>
@@ -360,11 +373,15 @@ export function Watchlist({ onNavigate }: Props) {
                             {last.date}
                             {last.provisional ? ' 盘中' : ''}
                           </td>
-                          <td>{price(last.close)}</td>
+                          <td>{etf ? last.close.toFixed(3) : price(last.close)}</td>
                           <td>
-                            <Trend delta={change}>{change.toFixed(2)}%</Trend>
+                            <Trend delta={change}>{change == null ? '—' : formatPercent(change)}</Trend>
                           </td>
-                          <td>{run ? `${run > 0 ? '涨' : '跌'} ${Math.abs(run)} 日` : '持平'}</td>
+                          <td>
+                            <Trend delta={run}>
+                              {run == null ? '—' : run ? `${run > 0 ? '涨' : '跌'} ${Math.abs(run)} 日` : '持平'}
+                            </Trend>
+                          </td>
                           <td>{r.yield == null ? '—' : `${r.yield.toFixed(2)}%`}</td>
                           <td>{base ? '基准' : (match?.score.toFixed(3) ?? '—')}</td>
                           <td>{match?.end ?? '—'}</td>
@@ -378,8 +395,8 @@ export function Watchlist({ onNavigate }: Props) {
           </div>
         )}
         <small>
-          股息率按过去 365 天除息的税前现金分红合计除以最新价，未调整送转，—
-          表示缺数据。来源：腾讯行情、东方财富。自选名单保存在此浏览器。
+          股票股息率按过去 365 天除息的税前现金分红合计除以最新价，未调整送转。ETF 不计算股息率，设定最低股息率后不参与筛选。
+          来源：腾讯行情、东方财富。自选名单保存在此浏览器。
         </small>
       </section>
     </article>

@@ -1,5 +1,5 @@
-import { it, expect } from 'vitest';
-import { performanceRows, valuationRows, filterNotices } from '../src/utils/research';
+import { it, expect, vi } from 'vitest';
+import { getMarket, performanceRows, valuationRows, filterNotices } from '../src/utils/research';
 import { similarity, streak } from '../src/utils/stockTools';
 
 const bars = [10, 12, 9, 11, 13, 15, 1].map((close, i) => ({
@@ -9,6 +9,22 @@ const bars = [10, 12, 9, 11, 13, 15, 1].map((close, i) => ({
   low: close,
   volume: 1,
 }));
+
+it('loads index quotes through the same-origin market API', async () => {
+  const symbol = 'sh000001';
+  const quote = ['index quote'];
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+    data: { [symbol]: { day: [['2025-01-02', '9', '10', '11', '9', '1']], qt: { [symbol]: quote } } },
+  })));
+  try {
+    const data = await getMarket(symbol, new AbortController().signal);
+    expect(fetchMock).toHaveBeenCalledWith('/api/market/quote/sh000001', expect.anything());
+    expect(data.bars[0]).toMatchObject({ date: '2025-01-02', close: 10 });
+    expect(data.quote).toEqual(quote);
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
 it('uses the running peak and matching index endpoints, never a future bar', () => {
   const [row] = performanceRows(bars, 5, bars);
   expect(row).toMatchObject({ drawdown: -25, gain: 50, excess: 0 });

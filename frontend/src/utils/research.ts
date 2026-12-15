@@ -2,9 +2,11 @@ import { Bar, parseBars } from './strategy';
 
 export async function getMarket(symbol: string, signal: AbortSignal) {
   const response = await fetch(
-    `https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param=${symbol},day,,,250,qfq`,
+    `/api/market/quote/${encodeURIComponent(symbol)}`,
     {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      signal: typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : signal,
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
     }

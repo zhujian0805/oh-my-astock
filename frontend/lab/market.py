@@ -79,14 +79,27 @@ def catalog(day):
     ]
 
 
+def qq_daily(symbol, start="", end="", limit=250):
+    """Fetch Tencent's daily bars and quote without a cross-origin browser request."""
+    params = {"param": f"{symbol},day,{start},{end},{limit},qfq"}
+    for host in ("ifzq.gtimg.cn", "web.ifzq.gtimg.cn"):
+        try:
+            payload = json.loads(fetch(f"https://{host}/appstock/app/fqkline/get", params))
+            if isinstance(payload, dict) and payload.get("code") == 0:
+                return payload
+        except (OSError, ValueError):
+            if host == "web.ifzq.gtimg.cn":
+                raise
+    raise ValueError("Tencent daily quotes unavailable")
+
+
 def history(code, start, end):
     """Fetch adjusted daily bars in provider-sized windows, newest first for StockChart."""
     symbol = ("sh" if code.startswith("6") else "sz") + code
 
     def chunk(first):
         last = min(end, first + timedelta(days=729))
-        url = f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param={symbol},day,{first},{last},640,qfq"
-        data = json.loads(fetch(url))["data"]
+        data = qq_daily(symbol, first, last, 640)["data"]
         item = data.get(symbol, {}) if isinstance(data, dict) else {}
         return [
             {
@@ -311,6 +324,9 @@ def sina_flow(method, **params):
 
 def api(path, query):
     """Implement the app's read-only stock and market endpoints."""
+    quote = re.fullmatch(r"/api/market/quote/((?:sh[056]|sz[039])[0-9]{5}|sz15[0-9]{4})", path)
+    if quote:
+        return qq_daily(quote[1])
     board = re.fullmatch(r"/api/market/flow/(0|7|8|9|10|11|13)", path)
     if board or path == "/api/market/industry-flow":
         return sina_flow(

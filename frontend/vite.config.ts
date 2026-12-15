@@ -19,6 +19,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: path => `/quotes_service/api/json_v2.php/MoneyFlow.ssi_ssfx_flzjtj?daima=${path.slice(6)}`,
       },
+      '^/api/market/quote/((sh[056]|sz[039])[0-9]{5}|sz15[0-9]{4})$': {
+        target: 'https://ifzq.gtimg.cn',
+        changeOrigin: true,
+        rewrite: path => `/appstock/app/fqkline/get?param=${path.split('/').pop()},day,,,250,qfq`,
+      },
       '^/api/market/(industry-flow|flow/((0|7|8|9|10|11|13)(/[a-zA-Z0-9_]{1,32})?|trades/[1-5]))$': {
         target: 'https://vip.stock.finance.sina.com.cn',
         changeOrigin: true,
