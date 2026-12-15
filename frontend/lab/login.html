@@ -2,13 +2,30 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const theme = localStorage.getItem('theme');
+        if (theme === 'dark' || theme === 'light')
+          document.currentScript.previousElementSibling.content = theme;
+      } catch {}
+    </script>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>登录 · A 股研判</title>
     <style>
+      :root {
+        color-scheme: light dark;
+      }
+      :root:has(meta[name='color-scheme'][content='light']) {
+        color-scheme: light;
+      }
+      :root:has(meta[name='color-scheme'][content='dark']) {
+        color-scheme: dark;
+      }
       body {
         margin: 0;
-        background: #f2f5f9;
-        color: #162e47;
+        background: light-dark(#f2f5f9, #101923);
+        color: light-dark(#162e47, #e5edf6);
         font:
           1rem/1.6 'PingFang SC',
           'Microsoft YaHei',
@@ -22,7 +39,7 @@
         width: min(25rem, 92vw);
         box-sizing: border-box;
         padding: clamp(22px, 5vw, 38px);
-        background: white;
+        background: light-dark(white, #172432);
         border-radius: 18px;
         box-shadow:
           0 1px 3px #162e4710,
@@ -37,7 +54,7 @@
       }
       label,
       p {
-        color: #526780;
+        color: light-dark(#526780, #aec1d6);
         font-size: 0.92rem;
       }
       input,
@@ -64,11 +81,11 @@
         background: #17469e;
       }
       :focus-visible {
-        outline: 3px solid #2058c4;
+        outline: 3px solid light-dark(#2058c4, #78a9fc);
         outline-offset: 3px;
       }
       #error {
-        color: #b32c3a;
+        color: light-dark(#b32c3a, #ff9298);
       }
     </style>
   </head>

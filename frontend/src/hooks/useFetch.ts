@@ -3,7 +3,7 @@
  * Handles data fetching with caching, loading states, and error handling
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import apiClient from '../services/api';
 import { ApiError, FetchState } from '../types';
 
@@ -15,7 +15,7 @@ interface CacheEntry<T> {
   expiry: number;
 }
 
-const cacheStore = new Map<string, CacheEntry<any>>();
+const cacheStore = new Map<string, CacheEntry<unknown>>();
 
 /**
  * Custom hook for fetching data with caching
@@ -27,98 +27,57 @@ export function useFetch<T>(
   url: string,
   options?: { skip?: boolean; ttl?: number }
 ): FetchState<T> {
-  const skipRef = useRef(options?.skip);
-  skipRef.current = options?.skip;
+  const { skip, ttl = 5 * 60 * 1000 } = options ?? {};
+  const [attempt, retry] = useState(0);
 
   const [state, setState] = useState<{
+    url: string;
+    attempt: number;
     data: T | null;
     loading: boolean;
     error: ApiError | null;
   }>({
+    url: '',
+    attempt: -1,
     data: null,
     loading: false,
     error: null,
   });
 
-  const cacheRef = useRef(options?.ttl || 5 * 60 * 1000); // 5 minute default TTL
-
-  /**
-   * Fetch data from API or cache
-   */
-  const fetchData = useCallback(async () => {
-    // Check cache first
-    const cached = cacheStore.get(url);
-    if (cached && Date.now() < cached.expiry) {
-      setState({ data: cached.data, loading: false, error: null });
-      return;
-    }
-
-    setState((prev) => ({ ...prev, loading: true }));
-
-    try {
-      const response = await apiClient.get<T>(url);
-      const data = response.data;
-
-      // Store in cache
-      cacheStore.set(url, {
-        data,
-        expiry: Date.now() + cacheRef.current,
-      });
-
-      setState({ data, loading: false, error: null });
-    } catch (error: any) {
-      const apiError = error as ApiError;
-      setState({ data: null, loading: false, error: apiError });
-    }
-  }, [url]);
-
-  /**
-   * Effect to fetch data when URL changes
-   */
   useEffect(() => {
-    let ignore = false;
-
-    if (skipRef.current) {
-      setState({ data: null, loading: false, error: null });
-      return;
-    }
-
-    // Check cache immediately to prevent flash of loading if data exists
+    if (skip) return;
     const cached = cacheStore.get(url);
     if (cached && Date.now() < cached.expiry) {
-      // Let the async fetchData handle the state update to be consistent
-      // But we could optimistically set it here if we wanted
-    } else {
-      // Clear previous data and set loading state for new request
-      setState({ data: null, loading: true, error: null });
+      setState({ url, attempt, data: cached.data as T, loading: false, error: null });
+      return;
     }
-
-    (async () => {
-      await fetchData();
-      // Prevent state update if component unmounted
-      if (!ignore) {
-        // State already updated in fetchData
-      }
-    })();
-
-    return () => {
-      ignore = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+    const controller = new AbortController();
+    apiClient
+      .get<T>(url, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        cacheStore.set(url, { data, expiry: Date.now() + ttl });
+        setState({ url, attempt, data, loading: false, error: null });
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted)
+          setState({ url, attempt, data: null, loading: false, error: failure as ApiError });
+      });
+    return () => controller.abort();
+  }, [url, skip, ttl, attempt]);
 
   /**
    * Refetch data, bypassing cache
    */
   const refetch = useCallback(() => {
     cacheStore.delete(url);
-    setState({ data: null, loading: true, error: null });
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    retry((n) => n + 1);
   }, [url]);
 
   return {
-    ...state,
+    ...(!skip && state.url === url && state.attempt === attempt
+      ? state
+      : { data: null, error: null, loading: !skip }),
     refetch,
   };
 }

@@ -73,17 +73,25 @@ export default function PriceChart({ bars, i, support, resistance, avg }: Props)
         >
           <defs>
             <linearGradient id="price-fill" x2="0" y2="1">
-              <stop stopColor="#2464e4" stopOpacity="0.18" />
-              <stop offset="1" stopColor="#2464e4" stopOpacity="0.01" />
+              <stop className="st-price-stop" stopColor="#2464e4" stopOpacity="0.18" />
+              <stop className="st-price-stop" offset="1" stopColor="#2464e4" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           {ticks.map((t) => (
-            <line key={t} x2="1000" y1={t * 60} y2={t * 60} stroke="#dce5ef" />
+            <line
+              key={t}
+              className="st-price-grid"
+              x2="1000"
+              y1={t * 60}
+              y2={t * 60}
+              stroke="#dce5ef"
+            />
           ))}
           <polygon points={`0,240 ${points(closes)} 1000,240`} fill="url(#price-fill)" />
           {[support, resistance].map((v, k) => (
             <line
               key={k}
+              className={k ? 'st-price-resistance' : 'st-price-support'}
               x2="1000"
               y1={y(v)}
               y2={y(v)}
@@ -91,8 +99,12 @@ export default function PriceChart({ bars, i, support, resistance, avg }: Props)
               strokeDasharray="6 5"
             />
           ))}
-          <polyline points={points(averages, maStart)} stroke="#798998" />
-          <polyline points={points(closes)} stroke="#215ed5" />
+          <polyline
+            className="st-price-average"
+            points={points(averages, maStart)}
+            stroke="#798998"
+          />
+          <polyline className="st-price-close" points={points(closes)} stroke="#215ed5" />
         </svg>
         <span
           className="st-spot"

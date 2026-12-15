@@ -2,6 +2,20 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      let theme;
+      try {
+        theme = localStorage.getItem('theme');
+      } catch {}
+      if (theme === 'dark' || theme === 'light')
+        document.currentScript.previousElementSibling.content = theme;
+      document.documentElement.classList.toggle(
+        'dark',
+        theme === 'dark' ||
+          (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      );
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Oh My Astock · A 股研究</title>
   </head>

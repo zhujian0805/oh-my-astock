@@ -29,10 +29,14 @@ def fetch(url, params=None, referer=None):
         headers["Referer"] = referer
     for attempt in range(3):
         try:
-            with urlopen(Request(url, headers=headers), context=TLS, timeout=8) as response:
+            with urlopen(
+                Request(url, headers=headers), context=TLS, timeout=8
+            ) as response:
                 return response.read(3_000_000)
         except (ConnectionError, URLError) as exc:
-            if attempt == 2 or not isinstance(getattr(exc, 'reason', exc), ConnectionError):
+            if attempt == 2 or not isinstance(
+                getattr(exc, "reason", exc), ConnectionError
+            ):
                 raise
             time.sleep(0.3 * (attempt + 1))
 
@@ -81,7 +85,7 @@ def history(code, start, end):
 
     def chunk(first):
         last = min(end, first + timedelta(days=729))
-        url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},day,{first},{last},640,qfq"
+        url = f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param={symbol},day,{first},{last},640,qfq"
         data = json.loads(fetch(url))["data"]
         item = data.get(symbol, {}) if isinstance(data, dict) else {}
         return [
@@ -294,6 +298,21 @@ def overview(tool, month=None):
 
 def api(path, query):
     """Implement the app's read-only stock and market endpoints."""
+    flow = re.fullmatch(r"/api/stock-flow/([036][0-9]{5})", path)
+    if flow:
+        code = flow[1]
+        return json.loads(
+            fetch(
+                "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get",
+                {
+                    "secid": f"{1 if code.startswith('6') else 0}.{code}",
+                    "klt": "101",
+                    "lmt": "120",
+                    "fields1": "f1,f2,f3,f7",
+                    "fields2": "f51,f52,f53,f54,f55,f56,f57",
+                },
+            )
+        )
     if path == "/api/stocks":
         offset = max(0, int(query.get("offset", ["0"])[0]))
         limit = min(10000, max(1, int(query.get("limit", ["10000"])[0])))

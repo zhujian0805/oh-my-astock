@@ -2,10 +2,19 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      let theme;
+      try {
+        theme = localStorage.getItem('theme');
+      } catch {}
+      if (theme === 'dark' || theme === 'light')
+        document.currentScript.previousElementSibling.content = theme;
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>个股综合研判 · 沪深 A 股</title>
   </head>
-  <body style="margin: 0; background: #f2f5f9">
+  <body>
     <main id="root"></main>
     <script type="module" src="/src/strategy.tsx"></script>
   </body>

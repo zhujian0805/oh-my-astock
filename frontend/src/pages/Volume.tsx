@@ -7,7 +7,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
 const hands = (n: number) => `${Math.round(n).toLocaleString('zh-CN')} 手`;
 const cash = (n?: number) =>
   n === undefined ? '—' : Math.abs(n) >= 1e8 ? `${signed(n / 1e8)} 亿` : `${signed(n / 1e4)} 万`;
-const color = (n: number) => (n > 0 ? '#bd3e47' : n < 0 ? '#08796b' : '#7c8c9b');
+const color = (n: number) =>
+  n > 0 ? 'var(--st-up)' : n < 0 ? 'var(--st-down)' : 'var(--st-average)';
 
 type Props = { code: string; bars: Bar[]; i: number; quote?: string[] };
 

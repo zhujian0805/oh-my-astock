@@ -51,7 +51,9 @@ export async function fetchFlows(code: string, signal: AbortSignal) {
     fields2: 'f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63',
   });
   const response = await fetch(
-    `https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get?${params}`,
+    import.meta.env.VITE_LAB
+      ? `/api/stock-flow/${code}`
+      : `https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get?${params}`,
     {
       signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       referrerPolicy: 'no-referrer',

@@ -45,6 +45,32 @@ const password = require('node:fs').readFileSync(0, 'utf8').trim();
       await page.waitForSelector(selector);
       console.log(label, await page.locator(selector).count());
     }
+    await nav.getByRole('button', { name: '股市数据', exact: true }).click();
+    await nav.getByRole('button', { name: '股票市场总貌', exact: true }).click();
+    for (const label of [
+      '上海证券交易所',
+      '深圳证券交易所',
+      '地区交易排序',
+      '股票行业成交',
+      '上海证券交易所-每日概况',
+      '证券类别统计',
+    ]) {
+      await page.locator('aside').getByRole('button', { name: label, exact: true }).click();
+      const rows = page.locator('main tbody tr');
+      await rows.first().waitFor();
+      assert.doesNotMatch(await rows.first().innerText(), /暂无数据/);
+      console.log(label, await rows.count());
+    }
+    await nav.getByRole('button', { name: '股市数据', exact: true }).click();
+    await nav.getByRole('button', { name: '历史行情数据', exact: true }).click();
+    await page.locator('canvas:visible').first().waitFor();
+    await page.locator('tbody tr').first().waitFor();
+    await page.getByText('已选股票').click();
+    await page.getByPlaceholder('按代码或名称搜索...').fill('平安银行');
+    await page.getByRole('button', { name: /000001 平安银行/ }).click();
+    await page.getByRole('heading', { name: /000001 历史行情/ }).waitFor();
+    await page.locator('canvas:visible').first().waitFor();
+    console.log('历史行情数据', await page.locator('tbody tr').count());
     await page.getByText('退出登录').click();
     await page.waitForSelector('#password');
     assert.equal((await api('stocks'))[0], 401);

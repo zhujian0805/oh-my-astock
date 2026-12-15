@@ -2,7 +2,7 @@ import { Bar, parseBars } from './strategy';
 
 export async function getMarket(symbol: string, signal: AbortSignal) {
   const response = await fetch(
-    `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${symbol},day,,,250,qfq`,
+    `https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param=${symbol},day,,,250,qfq`,
     {
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
       referrerPolicy: 'no-referrer',

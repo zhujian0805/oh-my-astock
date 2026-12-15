@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MenuItem } from '../../types';
+import ThemeToggle from '../common/ThemeToggle';
 
 interface HeaderProps {
   items: MenuItem[];
@@ -21,13 +22,16 @@ const Header: React.FC<HeaderProps> = ({ items, activeId, onSelect }) => {
           <NavMenuItem key={item.id} item={item} activeId={activeId} onSelect={onSelect} />
         ))}
       </nav>
-      {import.meta.env.VITE_LAB && (
-        <form method="post" action="/logout" className="ml-auto">
-          <button className="px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-blue-700">
-            退出登录
-          </button>
-        </form>
-      )}
+      <div className="ml-auto flex items-center gap-2">
+        <ThemeToggle />
+        {import.meta.env.VITE_LAB && (
+          <form method="post" action="/logout">
+            <button className="px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-blue-700">
+              退出登录
+            </button>
+          </form>
+        )}
+      </div>
     </header>
   );
 };

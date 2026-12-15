@@ -1,44 +1,69 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
+type Preference = Theme | 'system';
+const colorScheme = '(prefers-color-scheme: dark)';
+
+const parsePreference = (value: string | null): Preference =>
+  value === 'light' || value === 'dark' ? value : 'system';
 
 interface ThemeContextType {
   theme: Theme;
-  toggleTheme: () => void;
+  preference: Preference;
+  setPreference: (preference: Preference) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<Theme>(() => {
-    // Check local storage first
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light' || savedTheme === 'dark') {
-      return savedTheme;
+  const [preference, setPreferenceState] = useState(() => {
+    try {
+      return parsePreference(localStorage.getItem('theme'));
+    } catch {
+      return 'system';
     }
-    // Check system preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
   });
+  const [system, setSystem] = useState<Theme>(() =>
+    window.matchMedia(colorScheme).matches ? 'dark' : 'light'
+  );
+  const theme = preference === 'system' ? system : preference;
 
   useEffect(() => {
-    const root = window.document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('theme', theme);
-  }, [theme]);
+    const media = window.matchMedia(colorScheme);
+    const syncSystem = () => setSystem(media.matches ? 'dark' : 'light');
+    const syncPreference = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === 'theme' || event.key === null)) {
+        setPreferenceState(parsePreference(event.newValue));
+      }
+    };
+    syncSystem();
+    media.addEventListener('change', syncSystem);
+    window.addEventListener('storage', syncPreference);
+    return () => {
+      media.removeEventListener('change', syncSystem);
+      window.removeEventListener('storage', syncPreference);
+    };
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document
+      .querySelector('meta[name="color-scheme"]')
+      ?.setAttribute('content', preference === 'system' ? 'light dark' : preference);
+  }, [theme, preference]);
+
+  const setPreference = (value: Preference) => {
+    setPreferenceState(value);
+    try {
+      if (value === 'system') localStorage.removeItem('theme');
+      else localStorage.setItem('theme', value);
+    } catch {
+      /* The selection still applies for this page. */
+    }
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, preference, setPreference }}>
       {children}
     </ThemeContext.Provider>
   );

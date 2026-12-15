@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root { color-scheme: light dark; }
+:root:has(> head > meta[name='color-scheme'][content='light']) { color-scheme: light; }
+:root:has(> head > meta[name='color-scheme'][content='dark']) { color-scheme: dark; }
+
 /* ============================================================================
    Global Styles
    ============================================================================ */
@@ -16,7 +20,9 @@ body {
 }
 
 body {
-  @apply bg-gray-50 text-gray-900 font-sans antialiased;
+  @apply font-sans antialiased;
+  background: light-dark(#f8f9fa, #202124);
+  color: light-dark(#202124, #f8f9fa);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
     'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
@@ -34,11 +40,12 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-gray-100;
+  background: light-dark(#f1f3f4, #252b36);
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 rounded hover:bg-gray-400;
+  border-radius: 0.25rem;
+  background: light-dark(#9ca3af, #778599);
 }
 
 /* ============================================================================
@@ -69,13 +76,6 @@ body {
 /* Focus States */
 .focus-ring {
   @apply focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2;
-}
-
-/* Dark Mode Support (future) */
-@media (prefers-color-scheme: dark) {
-  body {
-    @apply bg-gray-900 text-gray-50;
-  }
 }
 
 /* ============================================================================
