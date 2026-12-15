@@ -1,0 +1,38 @@
+name: Deploy stock Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: stock-worker-production
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: VITE_API_PROXY=true VITE_API_TIMEOUT=30000 npm run build
+      - name: Publish Worker and assets
+        run: npx --yes wrangler@4.148.0 deploy --config cloudflare/wrangler.toml --message "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '39469ac455a2153689e4b3adb5f8bddd'
+      - name: Verify production login challenge
+        run: |
+          code=$(curl -sS --max-time 30 -D "$RUNNER_TEMP/headers" -o /dev/null -w '%{http_code}' https://stock.jz.sh.cn/)
+          echo "Production HTTP $code"
+          test "$code" = 401
+          grep -i '^www-authenticate: Basic realm="Oh My Astock"' "$RUNNER_TEMP/headers"
