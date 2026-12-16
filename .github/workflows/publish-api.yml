@@ -30,7 +30,7 @@ jobs:
         run: |
           docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE" frontend/lab
           docker run -d --name api -p 127.0.0.1:8080:8080 -e ASTOCK_ORIGIN_KEY=local-test "$IMAGE"
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/health
+          test "$(curl --retry 5 --retry-all-errors -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health)" = 204
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/stocks)" = 403
       - uses: docker/login-action@v3
         with:
