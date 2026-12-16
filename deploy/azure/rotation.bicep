@@ -11,6 +11,7 @@ resource writer 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' ex
 var jobs = [
   { name: 'rotation', image: image, script: 'rotation.py', cron: '15 0,10 * * 1-5' }
   { name: 'market', image: collectorImage, script: 'refresh_market.py', cron: '30 10 * * 1-5' }
+  { name: 'universe', image: collectorImage, script: 'universe.py', cron: '0 12 * * 1-5' }
 ]
 resource job 'Microsoft.App/jobs@2025-01-01' = [for task in jobs: if (!empty(task.image)) {
   name: 'stock-${task.name}-refresh'
@@ -24,10 +25,10 @@ resource job 'Microsoft.App/jobs@2025-01-01' = [for task in jobs: if (!empty(tas
     workloadProfileName: 'Consumption'
     configuration: {
       triggerType: 'Schedule'
-      replicaTimeout: 600
+      replicaTimeout: task.name == 'universe' ? 7200 : 600
       replicaRetryLimit: 1
       scheduleTriggerConfig: {
-        // Rotation at 08:15 and 18:15, market at 18:30 Beijing time on weekdays.
+        // Rotation 08:15 and 18:15, watchlist 18:30, all shares 20:00 Beijing time.
         cronExpression: task.cron
         parallelism: 1
         replicaCompletionCount: 1
@@ -39,7 +40,7 @@ resource job 'Microsoft.App/jobs@2025-01-01' = [for task in jobs: if (!empty(tas
           name: task.name
           image: task.image
           command: ['python', '-B', task.script]
-          resources: task.name == 'market' ? { cpu: json('0.5'), memory: '1Gi' } : { cpu: json('0.25'), memory: '0.5Gi' }
+          resources: task.name != 'rotation' ? { cpu: json('0.5'), memory: '1Gi' } : { cpu: json('0.25'), memory: '0.5Gi' }
           env: [
             { name: 'MARKET_CODES', value: marketCodes }
             { name: 'ROTATION_CLIENT_ID', value: writer.properties.clientId }

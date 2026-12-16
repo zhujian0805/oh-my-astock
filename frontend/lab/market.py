@@ -88,7 +88,7 @@ catalog_lock = Lock()
 
 
 @lru_cache(maxsize=1)
-def catalog(day, beijing=False):
+def listings(day):
     """Cache one trading day's active stocks, sorted by code across provider pages."""
 
     def page(number):
@@ -109,12 +109,19 @@ def catalog(day, beijing=False):
     first = page(1)
     with ThreadPoolExecutor(4) as workers:
         pages = [first, *workers.map(page, range(2, first["pages"] + 1))]
+    if sum(len(p['data']) for p in pages) != first['count']:
+        raise ValueError('Incomplete stock catalog')
     return [
         {"code": r["SECURITY_CODE"], "name": r["SECURITY_NAME_ABBR"]}
         for p in pages
         for r in p["data"]
-        if re.fullmatch("(?:[48]\\d{5}|92\\d{4})" if beijing else "[036][0-9]{5}", r["SECURITY_CODE"])
     ]
+
+
+def catalog(day, beijing=False):
+    """Select a market from one shared listing snapshot."""
+    pattern = r'(?:[48]\d{5}|92\d{4})' if beijing else r'[036]\d{5}'
+    return [r for r in listings(day) if re.fullmatch(pattern, r['code'])]
 
 
 def qq_daily(symbol, start="", end="", limit=250):
@@ -175,7 +182,9 @@ def eastmoney_daily(symbol, start, end, limit):
 def daily(symbol, start='', end='', limit=250, *, required_session=None):
     """Try compatible providers, retaining upstream Retry-After on exhaustion."""
     throttled = []
-    for provider in (qq_daily, eastmoney_daily):
+    # Tencent only supplies a single current candle for Beijing symbols.
+    providers = (eastmoney_daily,) if symbol.startswith('bj') else (qq_daily, eastmoney_daily)
+    for provider in providers:
         try:
             # Tencent's explicitly dated window can lag its latest-session feed
             # after the close. Keep historical cutoffs and East Money bounds exact.

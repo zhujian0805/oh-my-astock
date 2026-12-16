@@ -1,5 +1,6 @@
 """Read scheduled market snapshots without loading analytics libraries in the API."""
 
+import gzip
 import json
 import os
 import re
@@ -16,13 +17,41 @@ REPORTS = ('sse-summary', 'sse-daily-deals', 'szse-summary', 'security-categorie
 @lru_cache(maxsize=16)
 def read(name, minute):
     """Bound replica-local reuse to one minute; failures are never cached."""
-    with rotation.blob_request(name=name, timeout=2) as response:
+    with rotation.blob_request(name=name, timeout=5) as response:
         return json.load(response)
+
+
+def partition(code):
+    """Keep a symbol in the same batch as listings enter and leave the market."""
+    return f'universe/batches/{code[-2:]}.json.gz'
+
+
+@lru_cache(maxsize=3)
+def batch(name, minute):
+    """Bound memory separately from small dashboard snapshots."""
+    with rotation.blob_request(name=name, timeout=5) as response:
+        return json.loads(gzip.decompress(response.read()))['data']
+
+
+def archived(code, minute):
+    """Serve the last actual trading date, including for suspended securities."""
+    rows = batch(partition(code), minute).get(code)
+    if not rows:
+        return None
+    return {'stock_code': code, 'source': 'snapshot', 'adjustment': 'qfq',
+            'as_of': rows[-1][0], 'data': rows}
 
 
 def serve(path, query):
     """Prefer fresh catalog snapshots, live prices, and explicitly dated fallbacks."""
     minute = int(time.monotonic() // 60)
+    if path == '/api/market/universe-status':
+        return read('universe/status.json', minute)
+    if path == '/api/market/universe-summary':
+        return read('universe/summary.json', minute)
+    archive = re.fullmatch(r'/api/market/archive/([03648][0-9]{5}|92[0-9]{4})', path)
+    if archive:
+        return archived(archive[1], minute)
     if path == '/api/market/daily-summary':
         return read('summary.json', minute)
     if path == '/api/market/refresh-status':
@@ -55,7 +84,12 @@ def serve(path, query):
             if report in REPORTS:
                 return read(report + '.json', minute)
             code = quote[1][2:] if quote else history[1]
-            snapshot = read('daily/' + code + '.json', minute)
+            try:
+                snapshot = archived(code, minute)
+            except market.PROVIDER_ERRORS:
+                snapshot = None
+            if not snapshot:
+                snapshot = read('daily/' + code + '.json', minute)
             rows = snapshot['data']
             if quote:
                 return {'code': 0, 'source': 'snapshot', 'as_of': snapshot['as_of'],

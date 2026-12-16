@@ -56,7 +56,8 @@ class MarketTest(unittest.TestCase):
         snapshot = {'as_of': '2026-01-05', 'data': [['2026-01-05', 10, 11, 12, 8, 123]]}
         path = '/api/stocks/600000/historical'
         query = {'start_date': ['2026-01-05'], 'end_date': ['2026-01-05']}
-        with patch('market.daily', side_effect=market.RateLimited(31)), patch('snapshots.read', return_value=snapshot):
+        with patch('market.daily', side_effect=market.RateLimited(31)), patch('snapshots.batch', return_value={}), \
+                patch('snapshots.read', return_value=snapshot):
             result = snapshots.serve(path, query)
             self.assertEqual(result['data'][0]['volume'], 12300)
             self.assertEqual(result['as_of'], '2026-01-05')

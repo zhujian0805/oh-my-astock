@@ -33,6 +33,8 @@ def blob_request(data=None, condition=None, *, name=None, timeout=12):
         url = url.rsplit('/', 1)[0] + '/market/' + name
         if name.endswith('.parquet') and data is not None:
             headers['Content-Type'] = 'application/octet-stream'
+        if name.endswith('.gz') and data is not None:
+            headers['Content-Type'] = 'application/gzip'
     request = Request(url, data=data, headers=headers,
                       method='GET' if data is None else 'PUT')
     return urlopen(request, timeout=timeout)

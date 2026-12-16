@@ -79,3 +79,32 @@ uses East Money's catalog; `GET /api/market/announcements/600000` uses CNINFO's
 public website search. Neither is a licensed exchange feed.
 
 Run `bash frontend/lab/check-market-k8s.sh` for isolated cluster contracts.
+
+## Full A-share archive
+
+`stock-universe-refresh` runs at 20:00 Beijing time on weekdays with the same
+collector image and Blob identity. Start or resume it manually with
+`az containerapp job start -g rg-oh-my-astock -n stock-universe-refresh`.
+Allow the current execution to finish before starting another. The job reads the
+active SH/SZ/BJ listings, processes 100 stable code-suffix batches with four
+provider workers, and checkpoints each changed batch. The first run requests
+730 calendar days; later runs overlap the last stored bar by seven calendar
+days. Missing overlap or changed adjusted prices trigger a fresh window for that
+stock. Already-current stocks are skipped. A failed stock retains its old bars.
+
+The existing private `rotation/market/universe/` prefix stores:
+
+- `history/NN.parquet` — rolling adjusted history, one file per code suffix.
+- `batches/NN.json.gz` — resumable checkpoints and API read cache.
+- `sessions/YYYY-MM-DD.parquet` — one actual traded candle per current stock,
+  on that session's adjustment basis, starting at initial ingestion.
+- `summary.json` and `status.json` — latest published coverage and run progress.
+
+`GET /api/market/universe-status` reports batches, current/stale/missing counts,
+failure examples and backfill/rebuild/incremental/cache counts. If fewer than
+98% of listings have the target session, the previous summary is retained.
+`GET /api/market/universe-summary` includes per-stock dates, closing prices and
+20-session returns (null without sufficient history), plus missing codes.
+`GET /api/market/archive/920001` returns ascending `[date,open,close,high,low,volume_in_lots]`
+rows. The four-stock watchlist summary is independent. Checkpoint reads and
+summary/status reads are cached for up to a minute in each API replica.

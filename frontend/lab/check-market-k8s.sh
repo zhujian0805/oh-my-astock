@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 k=(kubectl --context k3s-lab -n astock-preview)
 name="market-check-$(date +%s)-$$"
 files=()
-for file in azure_api.py market.py rotation.py refresh_market.py snapshots.py test_*.py; do
+for file in azure_api.py market.py rotation.py refresh_market.py snapshots.py universe.py test_*.py; do
   files+=(--from-file="$file")
 done
 "${k[@]}" create configmap "$name" "${files[@]}"

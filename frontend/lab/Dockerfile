@@ -5,7 +5,7 @@ COPY market.py rotation.py snapshots.py ./
 
 FROM base AS collector
 RUN pip install --no-cache-dir --only-binary=:all: duckdb==1.5.2
-COPY refresh_market.py ./
+COPY refresh_market.py universe.py ./
 USER 65534:65534
 CMD ["python", "-B", "refresh_market.py"]
 

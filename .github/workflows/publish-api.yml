@@ -11,6 +11,8 @@ on:
       - frontend/lab/market.py
       - frontend/lab/snapshots.py
       - frontend/lab/refresh_market.py
+      - frontend/lab/universe.py
+      - frontend/lab/test_universe.py
       - frontend/lab/test_market.py
       - frontend/lab/rotation.py
       - frontend/lab/test_rotation.py
