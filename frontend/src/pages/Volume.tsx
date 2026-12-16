@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Trend from './Trend';
-import type { Bar } from '../utils/strategy';
+import { type Bar, isETF, marketSymbol } from '../utils/strategy';
 import { cmf, fetchFlows, Flows, flowSum, snapshotFlow, volumeStats } from '../utils/volume';
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
@@ -13,6 +13,7 @@ const color = (n: number) =>
 type Props = { code: string; bars: Bar[]; i: number; quote?: string[] };
 
 export default function Volume({ code, bars, i, quote }: Props) {
+  const etf = isETF(code);
   const [flows, setFlows] = useState<Flows>(new Map());
   const [backup, setBackup] = useState<Record<string, unknown>>();
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -23,6 +24,7 @@ export default function Volume({ code, bars, i, quote }: Props) {
   const latest = i === bars.length - 1;
   const latestDate = bars[bars.length - 1].date;
   useEffect(() => {
+    if (etf) return;
     const controller = new AbortController();
     async function refresh() {
       const data = await fetchFlows(code, controller.signal).catch(() => undefined);
@@ -34,7 +36,7 @@ export default function Volume({ code, bars, i, quote }: Props) {
         return;
       }
       try {
-        const symbol = (code.startsWith('6') ? 'sh' : 'sz') + code;
+        const symbol = marketSymbol(code);
         const res = await fetch(`/flow/${symbol}`, {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
           cache: 'no-store',
@@ -53,7 +55,7 @@ export default function Volume({ code, bars, i, quote }: Props) {
       controller.abort();
       clearInterval(timer);
     };
-  }, [code, attempt, latest, latestDate]);
+  }, [code, attempt, latest, latestDate, etf]);
   const bar = bars[i];
   const snapshot =
     latest && quote?.[30]?.startsWith(bar.date.replace(/-/g, '')) ? quote : undefined;
@@ -78,10 +80,11 @@ export default function Volume({ code, bars, i, quote }: Props) {
   const buy = Number(snapshot?.[7]);
   const sell = Number(snapshot?.[8]);
   const selectedFlow = point.date === bar.date ? flow?.main : point.flow?.main;
+  const title = etf ? '成交量与价量压力' : '成交量与资金走势';
   return (
-    <section id="volume" aria-label="成交量与资金走势">
+    <section id="volume" aria-label={title}>
       <div className="st-line">
-        <h2>成交量与资金走势</h2>
+        <h2>{title}</h2>
         <select
           aria-label="量能区间"
           value={days}
@@ -176,9 +179,14 @@ export default function Volume({ code, bars, i, quote }: Props) {
       </div>
       <div className="st-line">
         <p>
-          {point.date} · {hands(point.volume)} · 主力{' '}
-          <Trend delta={selectedFlow}>{cash(selectedFlow)}</Trend> · CMF20{' '}
-          <Trend delta={point.pressure}>{point.pressure?.toFixed(3) ?? '—'}</Trend>
+          {point.date} · {hands(point.volume)}
+          {!etf && (
+            <>
+              {' '}
+              · 主力 <Trend delta={selectedFlow}>{cash(selectedFlow)}</Trend>
+            </>
+          )}{' '}
+          · CMF20 <Trend delta={point.pressure}>{point.pressure?.toFixed(3) ?? '—'}</Trend>
         </p>
         {available && (
           <button onClick={() => setMode(main ? 'cmf' : 'main')}>
@@ -190,66 +198,70 @@ export default function Volume({ code, bars, i, quote }: Props) {
         悬停或点选柱子查看当日数据。CMF20
         按近20日收盘在高低价区间的位置加权成交量，正值偏强、负值偏弱，不是实际资金金额。灰点表示缺数据。
       </small>
-      <h3>主力资金 · {bar.date}</h3>
-      {state === 'failed' && (
-        <p role="alert">
-          东方财富历史资金暂不可用。{flows.size > 0 ? '保留上次查询结果。' : ''}{' '}
-          <button
-            onClick={() => {
-              setState('loading');
-              retry((n) => n + 1);
-            }}
-          >
-            重试资金
-          </button>
-        </p>
-      )}
-      {state === 'loading' && <p role="status">正在查询资金流向…</p>}
-      {state === 'ready' && !flow && <p>所选交易日的资金数据尚未提供。</p>}
-      {fallback && (
-        <p>
-          新浪财经最新快照 ·
-          按超大单和大单的主动买入额减卖出额计算。仅展示最新净额，不与东方财富历史数据混算。
-        </p>
-      )}
-      {(available || fallback) && (
+      {!etf && (
         <>
-          <div className="st-legend">
-            {(fallback ? [1] : [1, 5, 10, 20]).map((n) => {
-              const sum = fallback?.main ?? flowSum(history, flows, n);
-              return (
-                <span key={n}>
-                  {n === 1 ? '当日' : `近${n}日`}净流入 <Trend delta={sum}>{cash(sum)}</Trend>
-                </span>
-              );
-            })}
-          </div>
-          {flow && (
+          <h3>主力资金 · {bar.date}</h3>
+          {state === 'failed' && (
+            <p role="alert">
+              东方财富历史资金暂不可用。{flows.size > 0 ? '保留上次查询结果。' : ''}{' '}
+              <button
+                onClick={() => {
+                  setState('loading');
+                  retry((n) => n + 1);
+                }}
+              >
+                重试资金
+              </button>
+            </p>
+          )}
+          {state === 'loading' && <p role="status">正在查询资金流向…</p>}
+          {state === 'ready' && !flow && <p>所选交易日的资金数据尚未提供。</p>}
+          {fallback && (
+            <p>
+              新浪财经最新快照 ·
+              按超大单和大单的主动买入额减卖出额计算。仅展示最新净额，不与东方财富历史数据混算。
+            </p>
+          )}
+          {(available || fallback) && (
             <>
-              <p>
-                主力净额占成交额 <Trend delta={flow.share}>{signed(flow.share)}%</Trend>
-              </p>
-              <div className="st-grid">
-                {(
-                  [
-                    ['超大单', flow.extra],
-                    ['大单', flow.large],
-                    ['中单', flow.medium],
-                    ['小单', flow.small],
-                  ] as const
-                ).map(([label, value]) => (
-                  <div className="st-line" key={label}>
-                    {label}净额 <Trend delta={value}>{cash(value)}</Trend>
-                  </div>
-                ))}
+              <div className="st-legend">
+                {(fallback ? [1] : [1, 5, 10, 20]).map((n) => {
+                  const sum = fallback?.main ?? flowSum(history, flows, n);
+                  return (
+                    <span key={n}>
+                      {n === 1 ? '当日' : `近${n}日`}净流入 <Trend delta={sum}>{cash(sum)}</Trend>
+                    </span>
+                  );
+                })}
               </div>
+              {flow && (
+                <>
+                  <p>
+                    主力净额占成交额 <Trend delta={flow.share}>{signed(flow.share)}%</Trend>
+                  </p>
+                  <div className="st-grid">
+                    {(
+                      [
+                        ['超大单', flow.extra],
+                        ['大单', flow.large],
+                        ['中单', flow.medium],
+                        ['小单', flow.small],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div className="st-line" key={label}>
+                        {label}净额 <Trend delta={value}>{cash(value)}</Trend>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
+          <p>
+            主力指大单和超大单合计，不代表特定机构。正数为净流入，负数为净流出。历史资金来自东方财富，缺日不累计。资金数据可能延迟。
+          </p>
         </>
       )}
-      <p>
-        主力指大单和超大单合计，不代表特定机构。正数为净流入，负数为净流出。历史资金来自东方财富，缺日不累计。资金数据可能延迟。
-      </p>
     </section>
   );
 }

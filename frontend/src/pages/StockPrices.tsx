@@ -13,6 +13,7 @@ import StockTable from '@/components/StockTable/StockTable';
 import { useStocks } from '@/hooks/useStocks';
 import { useHistoricalData } from '@/hooks/useHistoricalData';
 import { formatDate } from '@/utils/formatters';
+import { isETF } from '@/utils/strategy';
 
 const StockPrices: React.FC = () => {
   const [selection, setSelectedStock] = useState<Stock | null>(null);
@@ -22,7 +23,8 @@ const StockPrices: React.FC = () => {
   // Fetch stocks list
   const { stocks, isLoading: stocksLoading, error: stocksError } = useStocks();
   const saved = sessionStorage.getItem('astock:code') || '600519';
-  const selectedStock = selection ?? stocks.find((s) => s.code === saved) ?? null;
+  const stockCode = isETF(saved) ? '600519' : saved;
+  const selectedStock = selection ?? stocks.find((s) => s.code === stockCode) ?? null;
 
   // Fetch historical data for selected stock
   const {

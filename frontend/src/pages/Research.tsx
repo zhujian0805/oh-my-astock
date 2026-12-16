@@ -39,7 +39,9 @@ export function Summary({
         <div>
           <dt>相对强弱</dt>
           <dd>
-            {excess == null ? '沪深 300 同期数据待补' : (
+            {excess == null ? (
+              '沪深 300 同期数据待补'
+            ) : (
               <>
                 近 20 日{' '}
                 <Trend delta={excess}>
@@ -53,30 +55,65 @@ export function Summary({
         </div>
         <div>
           <dt>下行风险</dt>
-          <dd>近 20 日最大回撤 <Trend delta={drawdown}>{signed(drawdown)}</Trend></dd>
-        </div>
-        <div>
-          <dt>估值位置</dt>
           <dd>
-            {ratio.rank == null
-              ? '暂无可比分位'
-              : `${ratio.label} 处于历史 ${ratio.rank.toFixed(1)}% 分位`}
+            近 20 日最大回撤 <Trend delta={drawdown}>{signed(drawdown)}</Trend>
           </dd>
         </div>
-        <div>
-          <dt>业绩同比</dt>
-          <dd>
-            {current ? <>
-              营收 <Trend delta={current.TOTALOPERATEREVETZ}>{amount(current.TOTALOPERATEREVETZ, '%')}</Trend>
-              ，扣非 <Trend delta={current.KCFJCXSYJLRTZ}>{amount(current.KCFJCXSYJLRTZ, '%')}</Trend>
-            </> : '暂无可用财报'}
-          </dd>
-        </div>
+        {research.etf ? (
+          <>
+            <div>
+              <dt>近 20 日涨跌</dt>
+              <dd>
+                <Trend delta={performance[1].gain}>{signed(performance[1].gain)}</Trend>
+              </dd>
+            </div>
+            <div>
+              <dt>近 20 日年化波动</dt>
+              <dd>{performance[1].volatility?.toFixed(2)}%</dd>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <dt>估值位置</dt>
+              <dd>
+                {ratio.rank == null
+                  ? '暂无可比分位'
+                  : `${ratio.label} 处于历史 ${ratio.rank.toFixed(1)}% 分位`}
+              </dd>
+            </div>
+            <div>
+              <dt>业绩同比</dt>
+              <dd>
+                {current ? (
+                  <>
+                    营收{' '}
+                    <Trend delta={current.TOTALOPERATEREVETZ}>
+                      {amount(current.TOTALOPERATEREVETZ, '%')}
+                    </Trend>
+                    ，扣非{' '}
+                    <Trend delta={current.KCFJCXSYJLRTZ}>
+                      {amount(current.KCFJCXSYJLRTZ, '%')}
+                    </Trend>
+                  </>
+                ) : (
+                  '暂无可用财报'
+                )}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
-      <a className="st-notice-link" href="#notices">
-        {flagged ? `${flagged} 条公告标题含关注词` : '核查公告与经营风险'}{' '}
-        <span aria-hidden="true">↘</span>
-      </a>
+      {research.etf ? (
+        <a className="st-notice-link" href="#volume">
+          查看成交量与价量压力 ↘
+        </a>
+      ) : (
+        <a className="st-notice-link" href="#notices">
+          {flagged ? `${flagged} 条公告标题含关注词` : '核查公告与经营风险'}{' '}
+          <span aria-hidden="true">↘</span>
+        </a>
+      )}
     </aside>
   );
 }
@@ -103,10 +140,10 @@ export function Risk({ research, close }: { research: Research; close: number })
         </p>
       )}
       <div className="st-table-wrap">
-        <table className="st-matrix" aria-label="个股与沪深 300 区间收益及风险对比">
+        <table className="st-matrix" aria-label="标的与沪深 300 区间收益及风险对比">
           <thead>
             <tr>
-              {['交易日', '个股涨跌', '沪深 300', '超额（百分点）', '最大回撤', '年化波动'].map(
+              {['交易日', '标的涨跌', '沪深 300', '超额（百分点）', '最大回撤', '年化波动'].map(
                 (h) => (
                   <th scope="col" key={h}>
                     {h}
@@ -122,11 +159,15 @@ export function Risk({ research, close }: { research: Research; close: number })
                 <td>
                   <Trend delta={gain}>{signed(gain)}</Trend>
                 </td>
-                <td><Trend delta={market}>{signed(market)}</Trend></td>
+                <td>
+                  <Trend delta={market}>{signed(market)}</Trend>
+                </td>
                 <td>
                   <Trend delta={excess}>{signed(excess, '')}</Trend>
                 </td>
-                <td><Trend delta={drawdown}>{signed(drawdown)}</Trend></td>
+                <td>
+                  <Trend delta={drawdown}>{signed(drawdown)}</Trend>
+                </td>
                 <td>{amount(volatility, '%')}</td>
               </tr>
             ))}
@@ -134,13 +175,13 @@ export function Risk({ research, close }: { research: Research; close: number })
         </table>
       </div>
       <p>
-        按个股交易日取相同起止日期，超额为两者涨跌幅之差。最大回撤从区间内收盘高点算至后续低点；日收益样本标准差按
+        按标的交易日取相同起止日期，超额为两者涨跌幅之差。最大回撤从区间内收盘高点算至后续低点；日收益样本标准差按
         250 日年化。盘中值为估算，缺少数据时显示 —。
       </p>
       <div className="st-stress">
         <h3>持仓压力测试</h3>
         <div>
-          <label htmlFor="shares">持有股数</label>
+          <label htmlFor="shares">{research.etf ? '持有份额' : '持有股数'}</label>
           <input
             id="shares"
             name="shares"
@@ -168,9 +209,13 @@ export function Risk({ research, close }: { research: Research; close: number })
           />
         </div>
         <output htmlFor="shares drop">
-          {valid
-            ? <>按 ¥{price(close)} 估算，<Trend delta={-loss}>浮亏 ¥{price(loss)}</Trend></>
-            : '请输入 1 至 10 亿的整数股数和 0 至 100 之间的正跌幅。'}
+          {valid ? (
+            <>
+              按 ¥{price(close)} 估算，<Trend delta={-loss}>浮亏 ¥{price(loss)}</Trend>
+            </>
+          ) : (
+            '请输入 1 至 10 亿的整数持仓数量和 0 至 100 之间的正跌幅。'
+          )}
         </output>
       </div>
       <small>仅模拟所选日价格下跌的账面影响，未计交易费用、跳空及跌停无法卖出的风险。</small>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatPercent } from '../utils/formatters';
 import { getMarket } from '../utils/research';
-import { type Bar, price } from '../utils/strategy';
+import { type Bar, isETF, marketSymbol, price, securityCodePattern } from '../utils/strategy';
 import { rankValue, similarity, streak, valueScreen } from '../utils/stockTools';
 import Trend from './Trend';
 import potential from '../../../stock-skills/skills/a-share-value-screen/potential-stocks/index.html?url';
@@ -136,7 +136,7 @@ export function ValueScreen({ onNavigate }: Props) {
               <h2>
                 {filters.date} · {rows.length} 只入选
               </h2>
-              <p>点击股票进入当前个股研判。排名仅反映所选样本内的相对位置。</p>
+              <p>点击股票进入证券综合研判。排名仅反映所选样本内的相对位置。</p>
               <div className="st-table-wrap">
                 <table className="st-matrix">
                   <thead>
@@ -186,9 +186,7 @@ export function ValueScreen({ onNavigate }: Props) {
 }
 
 type Watch = { code: string; name?: string; bars: Bar[]; yield?: number };
-const watchCodePattern = '(?:[0356][0-9]{5}|15[0-9]{4})';
-const watchListPattern = `${watchCodePattern}(?:[,， ]+${watchCodePattern}){0,9}`;
-const isWatchETF = (code: string) => code.startsWith('5') || code.startsWith('15');
+const watchListPattern = `${securityCodePattern}(?:[,， ]+${securityCodePattern}){0,9}`;
 
 async function dividend(code: string, bar: Bar, signal: AbortSignal) {
   const params = new URLSearchParams({
@@ -228,11 +226,8 @@ export function Watchlist({ onNavigate }: Props) {
       const results = await Promise.all(
         codes.split(',').map(async (code): Promise<Watch> => {
           try {
-            const etf = isWatchETF(code);
-            const { bars, quote } = await getMarket(
-              (/^[56]/.test(code) ? 'sh' : 'sz') + code,
-              ctrl.signal
-            );
+            const etf = isETF(code);
+            const { bars, quote } = await getMarket(marketSymbol(code), ctrl.signal);
             const last = bars[bars.length - 1];
             if (bars.length < 2) throw new Error();
             const key = code + last.date;
@@ -345,7 +340,7 @@ export function Watchlist({ onNavigate }: Props) {
               </thead>
               <tbody>
                 {visible.map((r) => {
-                  const etf = isWatchETF(r.code);
+                  const etf = isETF(r.code);
                   const b = r.bars;
                   const last = b[b.length - 1];
                   const previous = b[b.length - 2];
@@ -357,13 +352,16 @@ export function Watchlist({ onNavigate }: Props) {
                   return (
                     <tr key={r.code}>
                       <th scope="row">
-                        {etf ? (
-                          <span>{r.name} {r.code}</span>
-                        ) : (
-                          <button onClick={() => inspect(r.code, onNavigate)}>
-                            {r.name} {r.code}
-                          </button>
-                        )}
+                        <a
+                          href={`?view=strategy&code=${encodeURIComponent(r.code)}`}
+                          onClick={(event) => {
+                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                            event.preventDefault();
+                            inspect(r.code, onNavigate);
+                          }}
+                        >
+                          {r.name} {r.code}
+                        </a>
                       </th>
                       {!last ? (
                         <td colSpan={7}>暂无有效行情</td>

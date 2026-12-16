@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { analyze, Bar, price } from '../utils/strategy';
+import { analyze, Bar, marketSymbol, price, securityCodePattern } from '../utils/strategy';
 import { getMarket } from '../utils/research';
 import { useResearch } from '../utils/useResearch';
 import { indicators, streak } from '../utils/stockTools';
@@ -13,7 +13,7 @@ import Trend from './Trend';
 import { trendDirection } from '../utils/formatters';
 
 type ReportData = { bars: Bar[]; name: string; code: string; quote?: string[] };
-const sections = [
+const stockSections = [
   ['overview', '行情概览'],
   ['signals', '交易信号'],
   ['risk', '收益与风险'],
@@ -23,7 +23,12 @@ const sections = [
   ['notices', '公司公告'],
 ];
 
-function Navigation({ title }: { title: string }) {
+const etfSections = stockSections
+  .filter(([id]) => !['valuation', 'fundamentals', 'notices'].includes(id))
+  .map(([id, label]) => [id, id === 'volume' ? '量能分析' : label]);
+
+function Navigation({ title, etf }: { title: string; etf: boolean }) {
+  const sections = etf ? etfSections : stockSections;
   const [active, setActive] = useState('overview');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
@@ -38,7 +43,7 @@ function Navigation({ title }: { title: string }) {
     update();
     document.addEventListener('scroll', update, true);
     return () => document.removeEventListener('scroll', update, true);
-  }, []);
+  }, [sections]);
   return (
     <>
       <nav className="st-line st-nav" id="report-nav" aria-label="研判报告目录">
@@ -102,38 +107,44 @@ function Report({ bars, name, code, quote }: ReportData) {
   const change = Number(((bar.close / bars[i - 1].close - 1) * 100).toFixed(2));
   const { left, right, support, resistance, signal, avg } = analyze(bars, i);
   const research = useResearch(code, bars, i);
+  const { etf } = research;
+  const quotePrice = (value: number) => (etf ? value.toFixed(3) : price(value));
   const { macd, rsi, lower, upper } = indicators(bars, i);
   const run = streak(bars.slice(0, i + 1));
   const snapshot =
     i === last && quote?.[30]?.startsWith(bar.date.replace(/-/g, '')) ? quote : undefined;
   return (
     <>
-      <Navigation title={`${code}-${bar.date}-股票分析报告`} />
+      <Navigation title={`${code}-${bar.date}-证券综合研判`} etf={etf} />
       <section id="overview" aria-label="日线复盘">
         <div className="st-line st-quote">
           <div>
             <div className="st-controls">
               <h2>{name || code}</h2>
               <span>
-                {code.startsWith('6') ? 'SH' : 'SZ'} {code}
+                {marketSymbol(code).slice(0, 2).toUpperCase()} {code}
               </span>
+              {etf && <span>ETF</span>}
               {research.multiples.current?.BOARD_NAME && (
                 <span>{research.multiples.current.BOARD_NAME}</span>
               )}
             </div>
             <div className={`st-${trendDirection(change)}`}>
-              <b>¥{price(bar.close)}</b>{' '}
-              <Trend delta={change}>{change > 0 ? '+' : ''}{change.toFixed(2)}%</Trend>
+              <b>¥{quotePrice(bar.close)}</b>{' '}
+              <Trend delta={change}>
+                {change > 0 ? '+' : ''}
+                {change.toFixed(2)}%
+              </Trend>
             </div>
           </div>
           <dl className="st-facts">
             <div>
               <dt>最高</dt>
-              <dd>{price(bar.high)}</dd>
+              <dd>{quotePrice(bar.high)}</dd>
             </div>
             <div>
               <dt>最低</dt>
-              <dd>{price(bar.low)}</dd>
+              <dd>{quotePrice(bar.low)}</dd>
             </div>
             <div>
               <dt>成交量（手）</dt>
@@ -235,8 +246,12 @@ function Report({ bars, name, code, quote }: ReportData) {
       <section>
         <h2>多策略交叉验证</h2>
         <div className="st-legend">
-          <Trend delta={run}>{run ? `连续 ${Math.abs(run)} 日${run > 0 ? '上涨' : '下跌'}` : '当日持平'}</Trend>
-          <span>MACD 柱 <Trend delta={macd}>{macd?.toFixed(3) ?? '—'}</Trend></span>
+          <Trend delta={run}>
+            {run ? `连续 ${Math.abs(run)} 日${run > 0 ? '上涨' : '下跌'}` : '当日持平'}
+          </Trend>
+          <span>
+            MACD 柱 <Trend delta={macd}>{macd?.toFixed(3) ?? '—'}</Trend>
+          </span>
           <span>RSI14 {rsi?.toFixed(1) ?? '—'}</span>
           <span>
             布林通道 {price(lower)} ～ {price(upper)}
@@ -248,21 +263,28 @@ function Report({ bars, name, code, quote }: ReportData) {
         </p>
       </section>
       <Risk research={research} close={bar.close} />
-      <Valuations research={research} date={bar.date} />
-      <Fundamentals
-        research={research}
-        quote={snapshot}
-        historyDate={i === last ? undefined : bar.date}
-      />
+      {!etf && (
+        <>
+          <Valuations research={research} date={bar.date} />
+          <Fundamentals
+            research={research}
+            quote={snapshot}
+            historyDate={i === last ? undefined : bar.date}
+          />
+        </>
+      )}
       <Volume code={code} bars={bars} i={i} quote={quote} />
-      <Notices research={research} code={code} />
+      {!etf && <Notices research={research} code={code} />}
       <footer>
         <p>
           腾讯行情 · 前复权日线，页面可见时每 30
           秒查询一次，行情可能有延迟。前高、前低和均量取所选日期之前 20 个交易日；MA20 为含当日的 20
           日平均收盘价。
         </p>
-        <p>左右侧仅为入场示例，满足项数不是胜率。复盘使用当前复权口径，估值与财报可能追溯调整。</p>
+        <p>
+          左右侧仅为入场示例，满足项数不是胜率。复盘使用当前复权口径。
+          {!etf && '估值与财报可能追溯调整。'}
+        </p>
         <a href="#overview">返回行情概览 ↑</a>
       </footer>
     </>
@@ -270,18 +292,23 @@ function Report({ bars, name, code, quote }: ReportData) {
 }
 
 export default function Strategy() {
-  const [input, setInput] = useState(() => sessionStorage.getItem('astock:code') || '600519');
+  const [input, setInput] = useState(() => {
+    const code = new URLSearchParams(window.location.search).get('code');
+    return code && new RegExp(`^${securityCodePattern}$`).test(code)
+      ? code
+      : sessionStorage.getItem('astock:code') || '600519';
+  });
   const [query, setQuery] = useState({ code: input });
   const [result, setResult] = useState<ReportData>();
   const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      const symbol = (query.code.startsWith('6') ? 'sh' : 'sz') + query.code;
+      const symbol = marketSymbol(query.code);
       const { bars, quote } = await getMarket(symbol, controller.signal);
       if (controller.signal.aborted) return;
       if (bars.length < 21)
-        setError('没有足够的有效日线（至少 21 日），请核对股票代码或更换标的。');
+        setError('没有足够的有效日线（至少 21 日），请核对证券代码或更换标的。');
       else {
         setError('');
         sessionStorage.setItem('astock:code', query.code);
@@ -310,23 +337,26 @@ export default function Strategy() {
             <path d="M9 28v-5m7 5V17m7 11v-8m6 8V13" stroke="#94c7ff" strokeWidth="3" />
             <path d="m7 20 9-9 6 4 9-9" stroke="white" strokeWidth="2.6" strokeLinejoin="round" />
           </svg>
-          个股综合研判
+          证券综合研判
         </h1>
         <form
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
+            const url = new URL(window.location.href);
+            url.searchParams.set('code', input);
+            window.history.replaceState(null, '', url);
             setResult(undefined);
             setError('');
             setQuery({ code: input });
           }}
         >
-          <label htmlFor="stock-code">沪深 A 股代码</label>
+          <label htmlFor="stock-code">沪深股票或 ETF 代码</label>
           <input
             id="stock-code"
             name="code"
-            pattern="[036][0-9]{5}"
-            title="请输入以 0、3 或 6 开头的六位沪深 A 股代码"
+            pattern={securityCodePattern}
+            title="请输入六位沪深股票或 ETF 代码，例如 600519、588060、159915"
             required
             inputMode="numeric"
             enterKeyHint="search"

@@ -37,7 +37,7 @@ const password = require('node:fs').readFileSync(0, 'utf8').trim();
       })
     );
     for (const [label, selector] of [
-      ['个股综合研判', '.st-meter'],
+      ['证券综合研判', '.st-meter'],
       ['自选对比', 'tbody tr'],
       ['价值选股', 'tbody tr'],
     ]) {

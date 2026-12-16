@@ -9,6 +9,7 @@ vi.mock('../src/utils/research', () => ({ getMarket: vi.fn() }));
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -24,8 +25,9 @@ it('compares A shares and ETFs using their respective exchange symbols', async (
     quote: ['', symbol],
   }));
 
-  render(<Watchlist onNavigate={vi.fn()} />);
-  await screen.findByRole('button', { name: 'sh600403 600403' });
+  const navigate = vi.fn();
+  render(<Watchlist onNavigate={navigate} />);
+  await screen.findByRole('link', { name: 'sh600403 600403' });
   const input = screen.getByRole<HTMLInputElement>('textbox', { name: /沪深股票或 ETF 代码/ });
   fireEvent.change(input, { target: { value: '600403,58' } });
   expect(input).toBeInvalid();
@@ -37,8 +39,17 @@ it('compares A shares and ETFs using their respective exchange symbols', async (
 
   const shETF = await screen.findByRole('row', { name: /sh588060 588060/ });
   expect(within(shETF).getByText('1.785')).toBeInTheDocument();
-  expect(within(shETF).queryByRole('button')).not.toBeInTheDocument();
-  expect(screen.getByRole('row', { name: /sz159915 159915/ })).toBeInTheDocument();
+  const link = within(shETF).getByRole('link');
+  expect(link).toHaveAttribute('href', '?view=strategy&code=588060');
+  fireEvent.click(link);
+  expect(navigate).toHaveBeenCalledWith('strategy');
+  expect(sessionStorage.getItem('astock:code')).toBe('588060');
+  expect(screen.getByRole('link', { name: /sz159915 159915/ })).toHaveAttribute(
+    'href',
+    '?view=strategy&code=159915'
+  );
   expect(localStorage.getItem('astock:watch')).toBe('600403,588060,159915');
-  expect(dividends.mock.calls.every(([url]) => decodeURIComponent(url).includes('600403'))).toBe(true);
+  expect(dividends.mock.calls.every(([url]) => decodeURIComponent(url).includes('600403'))).toBe(
+    true
+  );
 });

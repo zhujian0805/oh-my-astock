@@ -21,7 +21,7 @@ export const menuItems: MenuItem[] = [
     label: '首页',
     component: Home,
   },
-  { id: 'strategy', label: '个股综合研判', component: Strategy },
+  { id: 'strategy', label: '证券综合研判', component: Strategy },
   { id: 'money-flow', label: '资金流向', component: MoneyFlow },
   { id: 'watch', label: '自选对比', component: Watchlist },
   { id: 'screen', label: '价值选股', component: ValueScreen },

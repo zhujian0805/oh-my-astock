@@ -1,3 +1,7 @@
+export const securityCodePattern = '(?:[0356][0-9]{5}|15[0-9]{4})';
+export const isETF = (code: string) => /^(5|15)/.test(code);
+export const marketSymbol = (code: string) => (/^[56]/.test(code) ? 'sh' : 'sz') + code;
+
 export type Bar = {
   date: string;
   close: number;

@@ -213,6 +213,7 @@
   color: var(--st-link);
   text-decoration: none;
 }
+.strategy th a,
 .strategy a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;

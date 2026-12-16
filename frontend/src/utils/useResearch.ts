@@ -8,7 +8,7 @@ import {
   performanceRows,
   valuationRows,
 } from './research';
-import type { Bar } from './strategy';
+import { type Bar, isETF } from './strategy';
 
 // Each provider can fail or retry independently. Hide the previous response immediately
 // when switching dates, even before the new request's effect runs.
@@ -53,20 +53,22 @@ export function useResearch(code: string, bars: Bar[], i: number) {
   const asOf = latest
     ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
     : date;
-  const reports = useSource(filings, code);
+  const etf = isETF(code);
+  const stock = etf ? '' : code;
+  const reports = useSource(filings, stock);
   const financials = compareFilings(reports.data ?? [], asOf);
-  const history = useSource(valuations, code, bars[bars.length - 1].date);
+  const history = useSource(valuations, stock, bars[bars.length - 1].date);
   const point = history.data?.find((r) => r.TRADE_DATE === date);
   const sector = useSource(peers, point?.BOARD_CODE ?? '', date);
   const multiples = valuationRows(history.data ?? [], sector.data ?? [], date);
-  const notices = useSource(news, code, asOf);
+  const notices = useSource(news, stock, asOf);
   // Keep the index in step with the 30-second quote refresh during trading.
   const index = useSource(
     benchmark,
     bar.provisional ? `${date}:${Math.floor(Date.now() / 30000)}` : date.slice(0, 4)
   );
   const performance = performanceRows(bars, i, index.data ?? []);
-  return { reports, financials, history, sector, multiples, notices, index, performance, asOf };
+  return { etf, reports, financials, history, sector, multiples, notices, index, performance, asOf };
 }
 
 export type Research = ReturnType<typeof useResearch>;
