@@ -18,6 +18,15 @@ class UniverseTest(unittest.TestCase):
     old = [['2026-12-11', 8, 9, 10, 7, 200], ['2026-12-15', 10, 11, 12, 9, 300]]
     latest = ['2026-12-16', 11, 12, 13, 10, 400]
 
+    def test_beijing_history_uses_effective_factors_and_converts_shares(self):
+        bars = [{'day': d, 'open': '12', 'close': '14', 'high': '16', 'low': '10', 'volume': '12345'}
+                for d in ('2026-12-15', '2026-12-16')]
+        factors = b'var bj920001qfq={"data":[{"d":"1900-01-01","f":"2"},{"d":"2026-12-16","f":"1"}]} /* end */'
+        with patch('market.fetch', side_effect=[json.dumps(bars).encode(), factors]):
+            rows = universe.candles('920001', date(2026, 12, 15), self.day)
+        self.assertEqual(rows, [['2026-12-15', 6, 7, 8, 5, 123.45],
+                                ['2026-12-16', 12, 14, 16, 10, 123.45]])
+
     def test_incremental_overlap_and_same_session_restart(self):
         with patch('universe.candles', return_value=[self.old[-1], self.latest]) as fetch:
             rows, state = universe.update('000001', self.old, self.day)

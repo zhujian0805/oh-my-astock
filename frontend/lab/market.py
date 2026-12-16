@@ -179,11 +179,38 @@ def eastmoney_daily(symbol, start, end, limit):
     return {'code': 0, 'data': {symbol: item}, 'source': 'eastmoney'}
 
 
+def sina_daily(symbol, start, end, limit):
+    """Normalize Sina daily prices with the factor effective on each trading date."""
+    raw = fetch('https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData',
+                {'symbol': symbol, 'scale': 240, 'ma': 'no', 'datalen': limit},
+                timeout=6, attempts=1)
+    bars = json.loads(raw)
+    js = fetch(f'https://finance.sina.com.cn/realstock/company/{symbol}/qfq.js',
+               timeout=6, attempts=1).decode('ascii')
+    # The response is a JS assignment followed by a comment. Only parse JSON.
+    payload, _ = json.JSONDecoder().raw_decode(js.split('=', 1)[1].lstrip())
+    factors = sorted(((date.fromisoformat(r['d']).isoformat(), float(r['f']))
+                      for r in payload['data']), reverse=True)
+    if not factors or any(not math.isfinite(f) or f <= 0 for _, f in factors):
+        raise ValueError('Invalid adjustment factors')
+    rows = []
+    for bar in bars:
+        day = bar['day']
+        if day < str(start) or (end and day > str(end)):
+            continue
+        factor = next((f for effective, f in factors if effective <= day), None)
+        if factor is None:
+            raise ValueError('Missing adjustment factor')
+        prices = [round(float(bar[k]) / factor, 4) for k in ('open', 'close', 'high', 'low')]
+        rows.append([day, *prices, float(bar['volume']) / 100])
+    return {'code': 0, 'source': 'sina', 'data': {symbol: {'qfqday': rows}}}
+
+
 def daily(symbol, start='', end='', limit=250, *, required_session=None):
     """Try compatible providers, retaining upstream Retry-After on exhaustion."""
     throttled = []
     # Tencent only supplies a single current candle for Beijing symbols.
-    providers = (eastmoney_daily,) if symbol.startswith('bj') else (qq_daily, eastmoney_daily)
+    providers = (sina_daily, eastmoney_daily) if symbol.startswith('bj') else (qq_daily, eastmoney_daily)
     for provider in providers:
         try:
             # Tencent's explicitly dated window can lag its latest-session feed
