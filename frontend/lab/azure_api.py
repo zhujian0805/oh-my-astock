@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import market
+import rotation
 
 
 class MarketAPI(BaseHTTPRequestHandler):
@@ -34,7 +35,9 @@ class MarketAPI(BaseHTTPRequestHandler):
 
         try:
             symbol = re.fullmatch(r"/flow/(sh6[0-9]{5}|sz[03][0-9]{5})", url.path)
-            if symbol:
+            if url.path == '/api/market/rotation':
+                result, _ = rotation.read_snapshot()
+            elif symbol:
                 result = json.loads(market.fetch(
                     "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssi_ssfx_flzjtj",
                     {"daima": symbol[1]},

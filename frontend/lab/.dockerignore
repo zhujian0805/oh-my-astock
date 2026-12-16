@@ -3,3 +3,4 @@
 !Dockerfile
 !azure_api.py
 !market.py
+!rotation.py

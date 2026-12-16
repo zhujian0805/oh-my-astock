@@ -1,6 +1,10 @@
 // Deploy alongside the existing East Asia app in the same resource group.
 param image string
 
+resource reader 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: 'id-oh-my-astock'
+}
+
 resource primary 'Microsoft.App/containerApps@2025-01-01' existing = {
   name: 'oh-my-astock-api'
 }
@@ -17,6 +21,10 @@ resource environments 'Microsoft.App/managedEnvironments@2025-01-01' existing = 
 resource apps 'Microsoft.App/containerApps@2025-01-01' = [for (region, i) in regions: {
   name: 'oh-my-astock-api-${region.suffix}'
   location: region.location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${reader.id}': {} }
+  }
   properties: {
     environmentId: environments[i].id
     workloadProfileName: 'Consumption'
@@ -45,6 +53,8 @@ resource apps 'Microsoft.App/containerApps@2025-01-01' = [for (region, i) in reg
           }
           env: [
             { name: 'ASTOCK_ORIGIN_KEY', secretRef: 'origin-key' }
+            { name: 'ROTATION_CLIENT_ID', value: reader.properties.clientId }
+            { name: 'ROTATION_BLOB_URL', value: 'https://stohmyastockd4de.blob.${environment().suffixes.storage}/rotation/sw1.json' }
           ]
         }
       ]
