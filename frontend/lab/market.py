@@ -177,7 +177,10 @@ def daily(symbol, start='', end='', limit=250, *, required_session=None):
     throttled = []
     for provider in (qq_daily, eastmoney_daily):
         try:
-            payload = provider(symbol, start, end, limit)
+            # Tencent's explicitly dated window can lag its latest-session feed
+            # after the close. Keep historical cutoffs and East Money bounds exact.
+            latest = provider is qq_daily and required_session == end == today()
+            payload = provider(symbol, start, '' if latest else end, limit)
             item = payload['data'][symbol]
             rows = item.get('qfqday', item.get('day'))
             if not isinstance(rows, list) or (not rows and not start):

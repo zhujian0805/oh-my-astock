@@ -11,6 +11,16 @@ import snapshots
 
 
 class MarketTest(unittest.TestCase):
+    def test_same_day_collection_uses_latest_feed_only_for_tencent(self):
+        day = date(2026, 12, 16)
+        first = day - timedelta(days=729)
+        with patch('market.today', return_value=day), patch('market.qq_daily', side_effect=TimeoutError) as qq, \
+                patch('market.eastmoney_daily', return_value={}) as em:
+            with self.assertRaises(ValueError):
+                refresh_market.collect_daily('000001', day)
+            qq.assert_called_once_with('sz000001', first, '', 640)
+            em.assert_called_once_with('sz000001', first, day, 640)
+
     def test_collector_retries_stale_success_without_mixing_adjustments(self):
         day = date(2026, 12, 16)
         rows = [[str(day - timedelta(days=i)), 10, 11, 12, 9, 100] for i in reversed(range(250))]
