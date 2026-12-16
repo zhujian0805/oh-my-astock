@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node --test cloudflare/worker.test.js
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: VITE_API_PROXY=true VITE_API_TIMEOUT=30000 npm run build
       - name: Publish Worker and assets

@@ -6,6 +6,10 @@ preview_urls = false
 # Keep the Azure origin configured on the deployed Worker during frontend updates.
 keep_vars = true
 
+[vars]
+ASTOCK_SINGAPORE_ORIGIN = "https://oh-my-astock-api-sea.bravehill-b2eb1135.southeastasia.azurecontainerapps.io"
+ASTOCK_JAPAN_ORIGIN = "https://oh-my-astock-api-jpe.thankfulcoast-de9a05ea.japaneast.azurecontainerapps.io"
+
 # Route all requests for the existing proxied hostname to this Worker.
 [[routes]]
 pattern = "stock.jz.sh.cn/*"

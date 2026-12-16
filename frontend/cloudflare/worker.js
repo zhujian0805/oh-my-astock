@@ -1,5 +1,16 @@
 const encoder = new TextEncoder();
 
+// Keep each market session on one origin instead of waking every region.
+function marketOrigin(country, env) {
+  if (['JP', 'KR', 'US', 'CA'].includes(country)) {
+    return env.ASTOCK_JAPAN_ORIGIN || env.ASTOCK_AZURE_ORIGIN;
+  }
+  if (['SG', 'MY', 'ID', 'TH', 'VN', 'PH', 'IN', 'AU', 'NZ'].includes(country)) {
+    return env.ASTOCK_SINGAPORE_ORIGIN || env.ASTOCK_AZURE_ORIGIN;
+  }
+  return env.ASTOCK_AZURE_ORIGIN;
+}
+
 export default {
   async fetch(request, env) {
     const headers = { 'Cache-Control': 'private, no-store' };
@@ -31,7 +42,7 @@ export default {
       return new Response('Market API is not configured.', { status: 503, headers });
     }
 
-    const origin = new URL(env.ASTOCK_AZURE_ORIGIN);
+    const origin = new URL(marketOrigin(request.cf?.country, env));
     origin.pathname = url.pathname;
     origin.search = url.search;
     try {
