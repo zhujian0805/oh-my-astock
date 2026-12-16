@@ -11,6 +11,14 @@ import snapshots
 
 
 class MarketTest(unittest.TestCase):
+    def test_collector_retries_stale_success_without_mixing_adjustments(self):
+        day = date(2026, 12, 16)
+        rows = [[str(day - timedelta(days=i)), 10, 11, 12, 9, 100] for i in reversed(range(250))]
+        stale = {'data': {'sz000001': {'qfqday': [[rows[-2][0], 15, 16, 18, 14, 100]]}}}
+        fresh = {'data': {'sz000001': {'qfqday': rows}}}
+        with patch('market.qq_daily', return_value=stale), patch('market.eastmoney_daily', return_value=fresh):
+            self.assertEqual(refresh_market.collect_daily('000001', day), rows)
+
     def test_eastmoney_ignoring_requested_limit(self):
         bars = json.dumps({'data': {'code': '600000', 'name': '浦发银行',
                                     'klines': ['2026-01-04,9,10,11,8,120', '2026-01-05,10,11,12,8,123']}})

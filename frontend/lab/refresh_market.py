@@ -33,7 +33,8 @@ def publish(name, payload, as_of):
 def collect_daily(code, day):
     """Re-read a full adjusted window so corporate actions never mix adjustment bases."""
     symbol = ('sh' if code.startswith('6') else 'sz') + code
-    data = market.daily(symbol, day - timedelta(days=729), day, 640)['data'][symbol]
+    data = market.daily(symbol, day - timedelta(days=729), day, 640,
+                        required_session=day)['data'][symbol]
     rows = [[r[0], *map(float, r[1:6])] for r in data.get('qfqday', data.get('day', []))]
     if len(rows) < 250 or rows[-1][0] != str(day):
         raise ValueError('Short or stale daily series: ' + code)

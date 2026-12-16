@@ -172,7 +172,7 @@ def eastmoney_daily(symbol, start, end, limit):
     return {'code': 0, 'data': {symbol: item}, 'source': 'eastmoney'}
 
 
-def daily(symbol, start='', end='', limit=250):
+def daily(symbol, start='', end='', limit=250, *, required_session=None):
     """Try compatible providers, retaining upstream Retry-After on exhaustion."""
     throttled = []
     for provider in (qq_daily, eastmoney_daily):
@@ -182,6 +182,8 @@ def daily(symbol, start='', end='', limit=250):
             rows = item.get('qfqday', item.get('day'))
             if not isinstance(rows, list) or (not rows and not start):
                 raise ValueError('Missing daily bars')
+            if required_session and (not rows or rows[-1][0] != str(required_session)):
+                raise ValueError('Provider has not published the required session')
             previous = ''
             for row in rows:
                 if not isinstance(row, list) or len(row) < 6 or row[0] <= previous:
