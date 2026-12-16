@@ -2,6 +2,9 @@
 
 import gzip
 import json
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from threading import Thread
 import tempfile
 import unittest
 from collections import defaultdict
@@ -11,9 +14,30 @@ from unittest.mock import patch
 
 import snapshots
 import universe
+import azure_api
 
 
 class UniverseTest(unittest.TestCase):
+    def test_full_gzip_and_paginated_reads_match(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), azure_api.MarketAPI)
+        server.origin_key = b'local'
+        self.addCleanup(server.server_close)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        rows = [{'code': f'{i:06}', 'name': '测试'} for i in range(5581)]
+        path = '/api/market/universe-summary'
+        with patch('snapshots.read', return_value={'data': rows}):
+            client = HTTPConnection(*server.server_address, timeout=5)
+            self.addCleanup(client.close)
+            client.request('GET', path, headers={'X-Astock-Origin-Key': 'local', 'Accept-Encoding': 'gzip'})
+            response = client.getresponse()
+            self.assertEqual(response.getheader('Content-Encoding'), 'gzip')
+            full = json.loads(gzip.decompress(response.read()))['data']
+            pages = [snapshots.serve(path, {'offset': [str(i)], 'limit': ['1000']}) for i in range(0, 5581, 1000)]
+            self.assertEqual(full, [r for page in pages for r in page['data']])
+            self.assertEqual(len(full), 5581)
+            self.assertFalse(pages[-1]['pagination']['has_more'])
+
     day = date(2026, 12, 16)
     old = [['2026-12-11', 8, 9, 10, 7, 200], ['2026-12-15', 10, 11, 12, 9, 300]]
     latest = ['2026-12-16', 11, 12, 13, 10, 400]

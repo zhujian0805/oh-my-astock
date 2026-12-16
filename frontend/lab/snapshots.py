@@ -48,7 +48,15 @@ def serve(path, query):
     if path == '/api/market/universe-status':
         return read('universe/status.json', minute)
     if path == '/api/market/universe-summary':
-        return read('universe/summary.json', minute)
+        summary = read('universe/summary.json', minute)
+        if 'offset' not in query and 'limit' not in query:
+            return summary
+        rows = summary['data']
+        offset = max(0, int(query.get('offset', ['0'])[0]))
+        limit = min(1000, max(1, int(query.get('limit', ['500'])[0])))
+        return dict(summary, data=rows[offset:offset + limit], pagination={
+            'total': len(rows), 'offset': offset, 'limit': limit, 'has_more': offset + limit < len(rows),
+        })
     archive = re.fullmatch(r'/api/market/archive/([03648][0-9]{5}|92[0-9]{4})', path)
     if archive:
         return archived(archive[1], minute)

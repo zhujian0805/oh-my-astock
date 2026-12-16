@@ -104,7 +104,9 @@ The existing private `rotation/market/universe/` prefix stores:
 failure examples and backfill/rebuild/incremental/cache counts. If fewer than
 98% of listings have the target session, the previous summary is retained.
 `GET /api/market/universe-summary` includes per-stock dates, closing prices and
-20-session returns (null without sufficient history), plus missing codes.
+20-session returns (null without sufficient history), plus missing codes. Use
+`?offset=0&limit=500` for paginated responses (maximum 1,000 rows per page),
+or request gzip for the full summary. `pagination.total` counts available rows.
 `GET /api/market/archive/920001` returns ascending `[date,open,close,high,low,volume_in_lots]`
 rows. The four-stock watchlist summary is independent. Checkpoint reads and
 summary/status reads are cached for up to a minute in each API replica.

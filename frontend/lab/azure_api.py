@@ -1,5 +1,6 @@
 """Serve the personal dashboard API behind the Cloudflare Worker."""
 
+import gzip
 import hmac
 import json
 import os
@@ -14,8 +15,15 @@ import snapshots
 
 class MarketAPI(BaseHTTPRequestHandler):
     def reply(self, status, data=None, retry_after=None):
-        body = json.dumps(data, ensure_ascii=False).encode() if data is not None else b""
+        body = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode() if data is not None else b""
+        encodings = self.headers.get('Accept-Encoding', '').lower().split(',')
+        compressed = len(body) > 4096 and any(e.strip() == 'gzip' for e in encodings)
+        if compressed:
+            body = gzip.compress(body, compresslevel=3)
         self.send_response(status)
+        self.send_header('Vary', 'Accept-Encoding')
+        if compressed:
+            self.send_header('Content-Encoding', 'gzip')
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
