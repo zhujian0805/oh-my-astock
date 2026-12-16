@@ -6,6 +6,7 @@ import {
   type Metric,
   type Snapshot,
 } from '../utils/rotation';
+import RotationComparison from './RotationComparison';
 import './Strategy.css';
 import './SectorRotation.css';
 
@@ -74,56 +75,63 @@ function Board({ data }: { data: Snapshot }) {
   }, [interval, latest.end]);
   return (
     <>
-      <div className="st-line rot-tools">
-        <div className="st-controls" role="group" aria-label="轮动周期">
-          {(Object.keys(intervals) as Interval[]).map((unit) => (
-            <button key={unit} aria-pressed={interval === unit} onClick={() => setInterval(unit)}>
-              按{intervals[unit]}
-            </button>
-          ))}
-        </div>
-        <div className="st-controls" role="group" aria-label="排名指标">
+      <div className="rot-view" role="group" aria-label="页面指标">
+        <span>分析指标</span>
+        <div className="st-controls rot-segment">
           {(Object.keys(metrics) as Metric[]).map((key) => (
             <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>
               {metrics[key]}
             </button>
           ))}
         </div>
-        <div className="st-controls">
-          <button aria-label="更早一期" disabled={!index} onClick={() => jump(-1)}>
-            ‹
-          </button>
-          <select
-            aria-label="截至交易日"
-            value={latest.end}
-            onChange={(e) => setUntil(e.target.value)}
-          >
-            {periods
-              .map((p) => (
-                <option value={p.end} key={p.key}>
-                  {p.end}
-                </option>
-              ))
-              .reverse()}
-          </select>
-          <button
-            aria-label="更晚一期"
-            disabled={index === periods.length - 1}
-            onClick={() => jump(1)}
-          >
-            ›
-          </button>
-          <button disabled={!until} onClick={() => setUntil('')}>
-            最新
-          </button>
-        </div>
       </div>
-      <section>
-        <div className="st-line">
-          <h2>行业轮动榜</h2>
+      <RotationComparison data={data} metric={metric} />
+      <section className="rot-leaderboard">
+        <div className="rot-section-heading">
+          <div>
+            <small className="rot-kicker">02 / 排名变化</small>
+            <h2>行业轮动榜</h2>
+          </div>
           <small>
-            {visible[0].start} — {latest.end} · 从左到右，越靠上排名越高
+            {visible[0].start} 至 {latest.end} · 最近 {visible.length} 期
           </small>
+        </div>
+        <div className="st-line rot-tools">
+          <div className="st-controls" role="group" aria-label="轮动周期">
+            {(Object.keys(intervals) as Interval[]).map((unit) => (
+              <button key={unit} aria-pressed={interval === unit} onClick={() => setInterval(unit)}>
+                按{intervals[unit]}
+              </button>
+            ))}
+          </div>
+          <div className="st-controls">
+            <button aria-label="更早一期" disabled={!index} onClick={() => jump(-1)}>
+              ‹
+            </button>
+            <select
+              aria-label="截至交易日"
+              value={latest.end}
+              onChange={(e) => setUntil(e.target.value)}
+            >
+              {periods
+                .map((p) => (
+                  <option value={p.end} key={p.key}>
+                    {p.end}
+                  </option>
+                ))
+                .reverse()}
+            </select>
+            <button
+              aria-label="更晚一期"
+              disabled={index === periods.length - 1}
+              onClick={() => jump(1)}
+            >
+              ›
+            </button>
+            <button disabled={!until} onClick={() => setUntil('')}>
+              最新
+            </button>
+          </div>
         </div>
         <div className="rot-stats" aria-live="polite">
           <div>
@@ -244,7 +252,7 @@ function Board({ data }: { data: Snapshot }) {
           表示相对上一期的名次变化。
         </p>
       </section>
-      <p>
+      <p className="rot-source">
         新浪财经 ·
         申万一级行业。按交易日、自然周（周一起）或自然月统计，首尾不足整期时按已有交易日计算。涨跌幅按板块日均涨跌幅复合计算，并非行业指数收益率；资金净流入按日加总，单位为亿元。
       </p>
@@ -272,12 +280,20 @@ export default function SectorRotation() {
   const dates = data && Object.keys(data.days).sort();
   return (
     <article className="strategy rotation">
-      <header className="st-line">
-        <h1>板块轮动</h1>
-        {dates && (
-          <small>
-            申万一级 · {dates.length} 个交易日 · 数据截至 {dates[dates.length - 1]}
-          </small>
+      <header className="rot-hero">
+        <div>
+          <small className="rot-kicker">A 股市场观察 / 申万一级</small>
+          <h1>板块轮动</h1>
+          <p>比较行业强弱与资金去向，回看市场热点如何交替。</p>
+        </div>
+        {dates && data && (
+          <div className="rot-coverage">
+            <small>数据截至</small>
+            <strong>{dates[dates.length - 1]}</strong>
+            <span>
+              {data.codes.length} 个行业 · {dates.length} 个交易日
+            </span>
+          </div>
         )}
       </header>
       {data ? (

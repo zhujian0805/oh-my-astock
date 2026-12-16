@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { rotationPeriods, type Snapshot } from '../src/utils/rotation';
+import {
+  comparisonSeries,
+  rangeStart,
+  rotationPeriods,
+  type Snapshot,
+} from '../src/utils/rotation';
 
 const data: Snapshot = {
   codes: ['a', 'b'],
@@ -23,6 +28,24 @@ const data: Snapshot = {
     ],
   },
 };
+
+it('uses seven inclusive calendar days and clamps month-end presets', () => {
+  expect(rangeStart('2026-01-03', 0)).toBe('2025-12-28');
+  expect(rangeStart('2024-03-31', 1)).toBe('2024-02-29');
+  expect(rangeStart('2024-02-29', 12)).toBe('2023-02-28');
+});
+
+it('compares multiple industries on a common date range without carrying older values', () => {
+  const dates = ['2024-12-31', '2025-01-02'];
+  const change = comparisonSeries(data, dates, ['b', 'a'], 'change');
+  expect(change.map((row) => row.name)).toEqual(['银行', '电子']);
+  expect(change[0].values[1]).toBeCloseTo(-3);
+  expect(change[1].values[1]).toBeCloseTo(-8.2);
+  expect(comparisonSeries(data, dates, ['a', 'b'], 'net').map((row) => row.values)).toEqual([
+    [-2, 3],
+    [2, 2],
+  ]);
+});
 
 it('ranks trading days in chronological order and tracks movement by industry', () => {
   const periods = rotationPeriods(data, 'day', 'change');

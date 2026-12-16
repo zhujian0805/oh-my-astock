@@ -1,22 +1,280 @@
 .rotation {
   container-type: inline-size;
+  --rot-series-0: #215ed5;
+  --rot-series-1: #08796b;
+  --rot-series-2: #a64c16;
+  --rot-series-3: #7a469e;
+  --rot-series-4: #be365b;
+  --rot-series-5: #627419;
+  --rot-series-6: #147693;
+  --rot-series-7: #5a5191;
+  border-radius: 20px;
+}
+.dark .rotation {
+  --rot-series-0: #83b3ff;
+  --rot-series-1: #6bdfb5;
+  --rot-series-2: #ffb478;
+  --rot-series-3: #d3a2f9;
+  --rot-series-4: #ff8eaa;
+  --rot-series-5: #c4d67e;
+  --rot-series-6: #70d7ef;
+  --rot-series-7: #b8afff;
+  color-scheme: dark;
+}
+.rot-hero,
+.rot-section-heading,
+.rot-range,
+.rot-view {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.rot-hero {
+  align-items: center;
+  padding: clamp(16px, 2.2vw, 28px);
+  border-radius: 14px;
+  border: 1px solid var(--st-line);
+  border-top: 3px solid var(--st-accent);
+  background: linear-gradient(110deg, var(--st-surface) 38%, var(--st-badge));
+}
+.rotation .rot-kicker {
+  color: var(--st-link);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+.rotation .rot-hero h1 {
+  margin-block: 4px;
+  font-size: clamp(1.7rem, 3.6vw, 2.75rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.rotation .rot-hero p {
+  margin: 8px 0 0;
+}
+.rot-coverage {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid var(--st-accent);
+}
+.rot-coverage strong {
+  font-size: 1.24rem;
+}
+.rot-coverage span {
+  font-size: 0.81rem;
+  color: var(--st-muted);
+}
+.rot-view {
+  justify-content: flex-start;
+  align-items: center;
+  margin-block: 16px;
+}
+.rot-view > span {
+  font-weight: 650;
+  color: var(--st-muted);
+}
+.rot-range {
+  margin-block: 14px;
+  align-items: center;
+}
+.rot-date-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rot-date-fields label {
+  display: grid;
+  gap: 3px;
+  font-size: 0.81rem;
+  color: var(--st-muted);
+}
+.rotation .rot-date-fields input {
+  width: auto;
+  min-width: 9.5rem;
+  font-size: 1rem;
+}
+.rot-picker {
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+  margin-block: 12px;
+  background: var(--st-muted-surface);
+}
+.rot-picker summary {
+  min-height: 44px;
+  padding: 9px 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rot-picker summary span {
+  margin-inline-start: 6px;
+  font-size: 0.8rem;
+  color: var(--st-link);
+}
+.rot-options,
+.rot-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 4px 10px;
+}
+.rot-options {
+  padding: 0 10px 10px;
+}
+.rot-options label {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.rotation .rot-options input {
+  min-width: 1rem;
+  width: 1rem;
+  height: 1rem;
+  min-height: 1rem;
+  accent-color: var(--st-accent);
+}
+.rot-figure {
+  margin: 0;
+  border: 1px solid var(--st-line);
+  border-radius: 12px;
+  padding: clamp(10px, 2vw, 20px);
+}
+.rot-figure-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.rot-figure-header span {
+  font-weight: 650;
+}
+.rot-figure-header strong {
+  color: var(--st-link);
+}
+.rot-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(2.8rem, auto) minmax(0, 1fr);
+  margin: 6px 6px 0 0;
+}
+.rot-y-axis {
+  position: relative;
+  min-width: 3.65rem;
+  margin-right: 10px;
+}
+.rot-y-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  color: var(--st-muted);
+}
+.rot-chart {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 29vw, 320px);
+  cursor: crosshair;
+}
+.rot-chart line {
+  vector-effect: non-scaling-stroke;
+}
+.rot-gridline {
+  stroke: var(--st-line);
+}
+.rot-zero {
+  stroke: var(--st-control-border);
+  stroke-width: 1.5;
+}
+.rot-crosshair {
+  stroke: var(--st-average);
+  stroke-dasharray: 4 3;
+}
+.rot-series {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.rot-chart-dates {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--st-muted);
+  font-size: 0.75rem;
+}
+.rot-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 5px 10px;
+  font-size: 0.81rem;
+  color: var(--st-muted);
+}
+.rotation .rot-scrubber input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  accent-color: var(--st-accent);
+}
+.rot-legend {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rot-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--st-muted-surface);
+  border-radius: 7px;
+  padding: 8px;
+  font-size: 0.82rem;
+}
+.rot-legend svg {
+  width: 19px;
+  flex: none;
+  color: var(--series);
+}
+.rot-legend strong {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.rotation .rot-method,
+.rotation .rot-source {
+  margin-block-end: 0;
+}
+.rotation .rot-empty {
+  padding: 28px 8px;
+  text-align: center;
+  background: var(--st-muted-surface);
+  border-radius: 10px;
+}
+.rot-leaderboard {
+  margin-block-start: 18px;
 }
 .rot-tools,
 .rot-track,
 .rot-bottom {
   margin-block: 16px;
 }
-.rot-tools [role='group'] {
-  background: var(--st-surface);
+.rot-tools [role='group'],
+.rot-segment {
+  background: var(--st-muted-surface);
   padding: 3px;
   border-radius: 10px;
   gap: 2px;
 }
-.rotation .rot-tools [aria-pressed] {
+.rotation :is(.rot-tools, .rot-segment) [aria-pressed] {
   border: 0;
+  min-height: 44px;
   padding-inline: 15px;
 }
-.rotation .rot-tools [aria-pressed='true'] {
+.rotation :is(.rot-tools, .rot-segment) [aria-pressed='true'] {
   color: white;
   background: #2058c4;
 }
@@ -125,6 +383,27 @@
   font-size: 0.95rem;
 }
 @container (width < 640px) {
+  .rot-section-heading {
+    align-items: start;
+    gap: 2px 12px;
+  }
+  .rot-date-fields {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rotation .rot-date-fields input {
+    min-width: 0;
+    width: 100%;
+    padding-inline: 5px;
+  }
+  .rotation .rot-segment [aria-pressed] {
+    padding-inline: 7px;
+  }
+  .rot-y-axis {
+    min-width: 2.65rem;
+    margin-right: 6px;
+  }
   .rot-stats {
     grid-template-columns: 1.3fr 1fr;
   }

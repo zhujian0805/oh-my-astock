@@ -6,6 +6,43 @@ export type Snapshot = {
   days: Record<string, [number, number][]>;
 };
 
+export function rangeStart(end: string, months: number) {
+  const [year, month, day] = end.split('-').map(Number);
+  // Use UTC calendar fields only, preserving the trading date in every time zone.
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (months === 0) {
+    date.setUTCDate(date.getUTCDate() - 6);
+  } else {
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() - months);
+    const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
+    date.setUTCDate(Math.min(day, last.getUTCDate()));
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+export function comparisonSeries(
+  snapshot: Snapshot,
+  dates: string[],
+  selected: string[],
+  metric: Metric
+) {
+  return selected.map((code) => {
+    const index = snapshot.codes.indexOf(code);
+    let total = metric === 'change' ? 1 : 0;
+    const values = dates.map((date) => {
+      const [change, net] = snapshot.days[date][index];
+      if (metric === 'net') {
+        total += net;
+        return total / 1e8;
+      }
+      total *= 1 + change;
+      return (total - 1) * 100;
+    });
+    return { code, index, name: snapshot.names[index], values };
+  });
+}
+
 function bucket(date: string, interval: Interval) {
   if (interval === 'day') return date;
   if (interval === 'month') return date.slice(0, 7);
