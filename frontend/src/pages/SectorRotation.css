@@ -254,8 +254,61 @@
   background: var(--st-muted-surface);
   border-radius: 10px;
 }
+.rot-patterns,
 .rot-leaderboard {
   margin-block-start: 18px;
+}
+.rotation .pattern-grid tbody td {
+  min-width: 5.25rem;
+  padding: 10px 6px;
+  border: 1px solid var(--st-surface);
+  font-weight: 550;
+}
+.pattern-grid {
+  max-height: 23rem;
+}
+.pattern-stats tbody td {
+  padding: 10px;
+  border-bottom: 1px solid var(--st-line);
+}
+.pattern-stats tbody tr:hover td {
+  background: var(--st-muted-surface);
+}
+.rot-patterns button[aria-pressed='true'] {
+  background: var(--st-badge);
+  color: var(--st-link);
+}
+.pattern-relay {
+  padding: clamp(12px, 2vw, 20px);
+  border-radius: 12px;
+  background: var(--st-muted-surface);
+}
+.pattern-relay ol {
+  margin-block: 8px 12px;
+}
+.pattern-relay li {
+  display: grid;
+  grid-template-columns: 6rem 6rem 1fr 4rem;
+  gap: 10px;
+  align-items: center;
+  padding-block: 6px;
+  font-size: 0.9rem;
+}
+.pattern-relay strong {
+  text-align: right;
+}
+.pattern-relay meter {
+  width: 100%;
+  min-width: 0;
+}
+@container (width < 480px) {
+  .pattern-relay li {
+    grid-template-columns: 1fr auto auto;
+  }
+  .pattern-relay meter {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 .rot-tools,
 .rot-track,

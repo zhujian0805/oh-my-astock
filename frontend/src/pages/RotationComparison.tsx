@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type CSSProperties, type PointerEvent } from 'react';
 import { comparisonSeries, rangeStart, type Metric, type Snapshot } from '../utils/rotation';
+import RotationPatterns from './RotationPatterns';
 
 const presets = [
   [0, '一周'],
@@ -168,95 +169,98 @@ export default function RotationComparison({ data, metric }: { data: Snapshot; m
   }
 
   return (
-    <section className="rot-comparison" aria-labelledby="rot-comparison-title">
-      <div className="rot-section-heading">
-        <div>
-          <small className="rot-kicker">01 / 行业对比</small>
-          <h2 id="rot-comparison-title">多行业走势</h2>
+    <>
+      <section className="rot-comparison" aria-labelledby="rot-comparison-title">
+        <div className="rot-section-heading">
+          <div>
+            <small className="rot-kicker">01 / 行业对比</small>
+            <h2 id="rot-comparison-title">多行业走势</h2>
+          </div>
+          <small>
+            {window.length
+              ? `${window[0]} 至 ${window[window.length - 1]} · ${window.length} 个交易日`
+              : '支持自定义交易区间'}
+          </small>
         </div>
-        <small>
-          {window.length
-            ? `${window[0]} 至 ${window[window.length - 1]} · ${window.length} 个交易日`
-            : '支持自定义交易区间'}
-        </small>
-      </div>
-      <div className="rot-range">
-        <div className="st-controls rot-segment" role="group" aria-label="日期范围预设">
-          {presets.map(([n, name]) => (
-            <button key={n} aria-pressed={preset === n} onClick={() => setPreset(n)}>
-              {name}
-            </button>
-          ))}
-        </div>
-        <div className="rot-date-fields">
-          <label>
-            开始日期
-            <input
-              type="date"
-              min={earliest}
-              max={latest}
-              value={start}
-              onChange={(event) => edit('start', event.target.value)}
-            />
-          </label>
-          <label>
-            结束日期
-            <input
-              type="date"
-              min={earliest}
-              max={latest}
-              value={end}
-              onChange={(event) => edit('end', event.target.value)}
-            />
-          </label>
-        </div>
-      </div>
-      <details className="rot-picker">
-        <summary>
-          选择行业{' '}
-          <span>
-            已选 {selected.length} / {data.codes.length}
-          </span>
-        </summary>
-        <div className="rot-options">
-          {data.codes.map((code, i) => (
-            <label key={code}>
+        <div className="rot-range">
+          <div className="st-controls rot-segment" role="group" aria-label="日期范围预设">
+            {presets.map(([n, name]) => (
+              <button key={n} aria-pressed={preset === n} onClick={() => setPreset(n)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <div className="rot-date-fields">
+            <label>
+              开始日期
               <input
-                type="checkbox"
-                checked={selected.includes(code)}
-                onChange={(event) => {
-                  const checked = event.target.checked;
-                  setSelected((previous) =>
-                    checked ? [...previous, code] : previous.filter((item) => item !== code)
-                  );
-                }}
+                type="date"
+                min={earliest}
+                max={latest}
+                value={start}
+                onChange={(event) => edit('start', event.target.value)}
               />
-              {data.names[i]}
             </label>
-          ))}
+            <label>
+              结束日期
+              <input
+                type="date"
+                min={earliest}
+                max={latest}
+                value={end}
+                onChange={(event) => edit('end', event.target.value)}
+              />
+            </label>
+          </div>
         </div>
-      </details>
-      {!valid ? (
-        <p className="rot-empty" role="status">
-          请选择有效的起止日期（{earliest} 至 {latest}）。
+        <details className="rot-picker">
+          <summary>
+            选择行业{' '}
+            <span>
+              已选 {selected.length} / {data.codes.length}
+            </span>
+          </summary>
+          <div className="rot-options">
+            {data.codes.map((code, i) => (
+              <label key={code}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(code)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setSelected((previous) =>
+                      checked ? [...previous, code] : previous.filter((item) => item !== code)
+                    );
+                  }}
+                />
+                {data.names[i]}
+              </label>
+            ))}
+          </div>
+        </details>
+        {!valid ? (
+          <p className="rot-empty" role="status">
+            请选择有效的起止日期（{earliest} 至 {latest}）。
+          </p>
+        ) : !window.length ? (
+          <p className="rot-empty" role="status">
+            这个日期区间内没有交易日。
+          </p>
+        ) : !selected.length ? (
+          <p className="rot-empty" role="status">
+            选择至少一个行业，即可查看走势。
+          </p>
+        ) : (
+          <Chart key={`${start}:${end}`} series={series} dates={window} unit={unit} />
+        )}
+        <p className="rot-method">
+          期初归零。
+          {metric === 'change'
+            ? '以板块日均涨跌幅复合计算，便于比较同一时期的相对表现。'
+            : '逐日加总资金净流入，便于比较同一时期的资金变化。'}
         </p>
-      ) : !window.length ? (
-        <p className="rot-empty" role="status">
-          这个日期区间内没有交易日。
-        </p>
-      ) : !selected.length ? (
-        <p className="rot-empty" role="status">
-          选择至少一个行业，即可查看走势。
-        </p>
-      ) : (
-        <Chart key={`${start}:${end}`} series={series} dates={window} unit={unit} />
-      )}
-      <p className="rot-method">
-        期初归零。
-        {metric === 'change'
-          ? '以板块日均涨跌幅复合计算，便于比较同一时期的相对表现。'
-          : '逐日加总资金净流入，便于比较同一时期的资金变化。'}
-      </p>
-    </section>
+      </section>
+      <RotationPatterns data={data} dates={window} selected={selected} />
+    </>
   );
 }

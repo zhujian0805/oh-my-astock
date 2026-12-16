@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { directionStats, patternPeriods, successors } from '../src/utils/rotationPatterns';
 import {
   comparisonSeries,
   rangeStart,
@@ -33,6 +34,56 @@ it('uses seven inclusive calendar days and clamps month-end presets', () => {
   expect(rangeStart('2026-01-03', 0)).toBe('2025-12-28');
   expect(rangeStart('2024-03-31', 1)).toBe('2024-02-29');
   expect(rangeStart('2024-02-29', 12)).toBe('2023-02-28');
+});
+
+it('counts only observed next periods, resetting runs on a flat close', () => {
+  expect(directionStats([1, 2, 0, -1, -2, 1, -1])).toMatchObject({
+    run: -1,
+    longestUp: 2,
+    longestDown: 2,
+    up: 3,
+    down: 3,
+    afterUp: { hits: 1, total: 3 },
+    afterDown: { hits: 1, total: 2 },
+  });
+  expect(directionStats([1]).afterUp.total).toBe(0);
+});
+
+it('excludes partial months and observations outside the selected range', () => {
+  const sample = { ...data, days: { ...data.days, '2025-02-03': data.days['2025-01-06'] } };
+  expect(patternPeriods(sample, ['2025-01-02', '2025-01-06'], 'month').map((p) => p.key)).toEqual([
+    '2025-01',
+  ]);
+  expect(patternPeriods(sample, ['2025-01-06'], 'month')).toEqual([]);
+  expect(patternPeriods(sample, ['2025-01-06'], 'day')).toHaveLength(1);
+});
+
+it('counts positive new entrants after leadership, not retained peers or negative returns', () => {
+  const periods = rotationPeriods(data, 'day', 'change');
+  expect(successors(periods, 'b')).toEqual({ total: 1, retained: 0, top: [] });
+  expect(successors(periods, 'a')).toEqual({ total: 2, retained: 1, top: [] });
+  const snapshot: Snapshot = {
+    ...data,
+    days: {
+      '2025-01-01': [
+        [0.01, 0],
+        [-0.01, 0],
+      ],
+      '2025-01-02': [
+        [0.01, 0],
+        [0.02, 0],
+      ],
+      '2025-01-03': [
+        [0, 0],
+        [0.03, 0],
+      ],
+    },
+  };
+  expect(successors(rotationPeriods(snapshot, 'day', 'change'), 'a')).toEqual({
+    total: 2,
+    retained: 1,
+    top: [['b', 1]],
+  });
 });
 
 it('compares multiple industries on a common date range without carrying older values', () => {

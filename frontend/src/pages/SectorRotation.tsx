@@ -89,7 +89,7 @@ function Board({ data }: { data: Snapshot }) {
       <section className="rot-leaderboard">
         <div className="rot-section-heading">
           <div>
-            <small className="rot-kicker">02 / 排名变化</small>
+            <small className="rot-kicker">03 / 排名变化</small>
             <h2>行业轮动榜</h2>
           </div>
           <small>
