@@ -4,7 +4,7 @@ import json
 import os
 import re
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 
@@ -65,45 +65,72 @@ def analyze(series):
                                    for code, close, gain in rows]
 
 
-def refresh():
+def failure(exc):
+    """Keep only public error categories in shared diagnostics."""
+    if isinstance(exc, HTTPError):
+        return f'HTTP {exc.code}'
+    return type(exc).__name__
+
+
+def refresh(status=None):
     """Publish complete datasets independently; fail the execution on any missing set."""
     today = market.today()
     codes = sorted(set(os.environ['MARKET_CODES'].split(',')))
     if len(codes) > 50 or any(not re.fullmatch('[036][0-9]{5}', c) for c in codes):
         raise ValueError('Expected up to 50 Shanghai/Shenzhen stock codes')
-    failures = []
+    if status is None:
+        status = {}
+    failures = status['failures'] = {}
+    status['stage'] = 'catalog'
     try:
         catalog = market.catalog(today)
         if len({s['code'] for s in catalog if s['name']}) != len(catalog) or len(catalog) < 4500:
             raise ValueError('Incomplete stock catalog')
         publish('catalog.json', {'data': catalog}, str(today))
-    except market.PROVIDER_ERRORS:
-        failures.append('catalog')
+    except market.PROVIDER_ERRORS as exc:
+        failures['catalog'] = failure(exc)
     for report in snapshots.REPORTS:
         try:
             result = market.overview(report)
             period = result['data'][0]['统计期']
             publish(report + '.json', dict(result, source='snapshot'), period)
-        except market.PROVIDER_ERRORS:
-            failures.append(report)
+        except market.PROVIDER_ERRORS as exc:
+            failures[report] = failure(exc)
+    status['stage'] = 'exchange-date'
     day = date.fromisoformat(market.shanghai(False, '')['date'])
+    status['session'] = str(day)
     if day > today:
         raise ValueError('Future exchange date')
     series = {}
     for code in codes:
         try:
+            status['stage'] = 'collect'
             rows = collect_daily(code, day)
+            status['stage'] = 'publish'
             publish('daily/' + code + '.json', {'data': rows}, str(day))
             series[code] = rows
-        except market.PROVIDER_ERRORS:
-            failures.append(code)
+        except market.PROVIDER_ERRORS as exc:
+            failures[code] = status['stage'] + ': ' + failure(exc)
     if len(series) == len(codes):
+        status['stage'] = 'analyze'
         parquet, summary = analyze(series)
+        status['stage'] = 'archive'
         publish(f'archive/{day}.parquet', parquet, str(day))
+        status['stage'] = 'summary'
         publish('summary.json', {'data': summary, 'adjustment': 'qfq'}, str(day))
+    status['stage'] = 'finished'
     if failures:
         raise RuntimeError('Failed datasets: ' + ', '.join(failures))
 
 
 if __name__ == '__main__':
-    refresh()
+    started = datetime.now(rotation.CHINA).isoformat()
+    status = {'stage': 'starting'}
+    try:
+        refresh(status)
+    except Exception as exc:
+        status['error'] = failure(exc)
+        raise
+    finally:
+        print(json.dumps(status), flush=True)
+        publish('status.json', status, started)

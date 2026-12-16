@@ -25,6 +25,8 @@ def serve(path, query):
     minute = int(time.monotonic() // 60)
     if path == '/api/market/daily-summary':
         return read('summary.json', minute)
+    if path == '/api/market/refresh-status':
+        return read('status.json', minute)
     if not os.getenv('ROTATION_BLOB_URL'):
         return market.api(path, query)
     if path == '/api/stocks':
