@@ -24,7 +24,13 @@ current value to the other two apps. Redeploy them when rotating the key.
    `python3 deploy/azure/smoke.py` with Azure CLI access to the primary secret.
    This wakes all three apps; avoid scheduling it as a recurring probe.
 5. Run **Deploy stock Worker** on `main` for routing or frontend changes.
-   Country routing uses Cloudflare request metadata and defaults to Hong Kong.
+   Each Worker isolate starts at a random region and rotates authenticated GETs
+   across Hong Kong, Singapore and Tokyo. An HTTP 429 pauses that provider in
+   the affected region for Retry-After (default 60 seconds). Each API replica
+   also tracks cooldowns by upstream host. State is in memory, not global.
+   Network errors and 502/503/504 also allow fallback. Requests visit each
+   region at most once within a shared 27-second response-header budget.
+   If all origins are throttled, the client gets 429 with the earliest retry.
    The Worker retains the existing site authentication and origin secrets.
 
 For rollback, redeploy the previous working GHCR digest. Each app scales from
