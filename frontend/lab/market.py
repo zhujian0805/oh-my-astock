@@ -2,22 +2,46 @@
 
 import html
 import json
+import math
 import re
 import ssl
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
-from urllib.error import URLError
-from urllib.parse import urlencode
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 TLS.load_default_certs()
 if Path("/app/ca.pem").exists():
     TLS.load_verify_locations("/app/ca.pem")
+
+
+class RateLimited(OSError):
+    """A provider has asked this replica to pause requests."""
+
+    def __init__(self, seconds):
+        super().__init__('Market provider rate limited')
+        self.seconds = seconds
+
+
+def retry_seconds(value):
+    """Parse either form of Retry-After, defaulting to a minute."""
+    try:
+        if value.isdigit():
+            return max(1, int(value))
+        return max(1, math.ceil(parsedate_to_datetime(value).timestamp() - time.time()))
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 60
+
+
+_cooldowns = {}
+_cooldown_lock = Lock()
 
 
 def fetch(url, params=None, referer=None):
@@ -27,12 +51,26 @@ def fetch(url, params=None, referer=None):
     headers = {"User-Agent": "Mozilla/5.0"}
     if referer:
         headers["Referer"] = referer
+    host = urlsplit(url).hostname
     for attempt in range(3):
+        with _cooldown_lock:
+            remaining = _cooldowns.get(host, 0) - time.monotonic()
+            if remaining > 0:
+                raise RateLimited(math.ceil(remaining))
         try:
             with urlopen(
                 Request(url, headers=headers), context=TLS, timeout=8
             ) as response:
                 return response.read(3_000_000)
+        except HTTPError as exc:
+            if exc.code != 429:
+                raise
+            seconds = retry_seconds(exc.headers.get('Retry-After', '').strip())
+            exc.close()
+            with _cooldown_lock:
+                now = time.monotonic()
+                _cooldowns[host] = max(_cooldowns.get(host, 0), now + seconds)
+                raise RateLimited(math.ceil(_cooldowns[host] - now)) from exc
         except (ConnectionError, URLError) as exc:
             if attempt == 2 or not isinstance(
                 getattr(exc, "reason", exc), ConnectionError
@@ -87,6 +125,8 @@ def qq_daily(symbol, start="", end="", limit=250):
             payload = json.loads(fetch(f"https://{host}/appstock/app/fqkline/get", params))
             if isinstance(payload, dict) and payload.get("code") == 0:
                 return payload
+        except RateLimited:
+            raise
         except (OSError, ValueError):
             if host == "web.ifzq.gtimg.cn":
                 raise

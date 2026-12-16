@@ -11,12 +11,14 @@ import market
 
 
 class MarketAPI(BaseHTTPRequestHandler):
-    def reply(self, status, data=None):
+    def reply(self, status, data=None, retry_after=None):
         body = json.dumps(data, ensure_ascii=False).encode() if data is not None else b""
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if retry_after is not None:
+            self.send_header("Retry-After", str(retry_after))
         self.end_headers()
         if body:
             self.wfile.write(body)
@@ -39,6 +41,8 @@ class MarketAPI(BaseHTTPRequestHandler):
                 ))
             else:
                 result = market.api(url.path, parse_qs(url.query))
+        except market.RateLimited as error:
+            return self.reply(429, {"error": "Market provider rate limited"}, error.seconds)
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             self.log_error("Market data unavailable: %s", error)
             return self.reply(502, {"error": "Market data unavailable"})
