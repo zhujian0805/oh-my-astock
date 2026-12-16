@@ -12,7 +12,12 @@ import './SectorRotation.css';
 
 const intervals = { day: '日', week: '周', month: '月' } as const;
 const metrics = { change: '涨跌幅', net: '资金净流入' } as const;
-const windowSize = 8;
+const ranges = {
+  day: [8, 20, 60, 120, 250],
+  week: [8, 12, 26, 52, 104],
+  month: [8, 12, 18, 24],
+};
+const rangeUnits = { day: '个交易日', week: '周', month: '个月' };
 type Period = ReturnType<typeof rotationPeriods>[number];
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
 const movement = (n: number | null) =>
@@ -49,6 +54,7 @@ function RankLine({ ranks, i, total }: { ranks: number[]; i: number; total: numb
 
 function Board({ data }: { data: Snapshot }) {
   const [interval, setInterval] = useState<Interval>('day');
+  const [sizes, setSizes] = useState({ day: 8, week: 8, month: 8 });
   const [metric, setMetric] = useState<Metric>('change');
   const [until, setUntil] = useState('');
   const [sector, setSector] = useState('');
@@ -57,7 +63,10 @@ function Board({ data }: { data: Snapshot }) {
   const periods = useMemo(() => rotationPeriods(data, interval, metric), [data, interval, metric]);
   const index = until ? periods.findIndex((p) => p.end >= until) : periods.length - 1;
   const latest = periods[index];
-  const visible = periods.slice(Math.max(0, index + 1 - windowSize), index + 1);
+  const windowSize = sizes[interval] || periods.length;
+  const first = Math.max(0, index + 1 - windowSize);
+  const visible = periods.slice(first, index + 1);
+  const crossesYear = visible[0].start.slice(0, 4) !== latest.end.slice(0, 4);
   const leader = latest.rows[0];
   const active = sector || leader.code;
   const track = visible.map((p) => p.rows.find((r) => r.code === active)!);
@@ -66,13 +75,12 @@ function Board({ data }: { data: Snapshot }) {
   const positive = latest.rows.filter((row) => row[metric] > 0).length;
   const peak = Math.max(0.001, ...visible.flatMap((p) => p.rows.map((r) => Math.abs(r[metric]))));
   const value = (n: number) => signed(n) + (metric === 'change' ? '%' : '亿');
-  const first = Math.max(0, index - windowSize + 1);
   const jump = (offset: number) =>
     setUntil(periods[Math.min(periods.length - 1, Math.max(0, index + offset))].end);
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, [interval, latest.end]);
+  }, [interval, latest.end, windowSize]);
   return (
     <>
       <div className="rot-view" role="group" aria-label="页面指标">
@@ -93,7 +101,7 @@ function Board({ data }: { data: Snapshot }) {
             <h2>行业轮动榜</h2>
           </div>
           <small>
-            {visible[0].start} 至 {latest.end} · 最近 {visible.length} 期
+            {visible[0].start} 至 {latest.end} · 共 {visible.length} {rangeUnits[interval]}
           </small>
         </div>
         <div className="st-line rot-tools">
@@ -104,6 +112,21 @@ function Board({ data }: { data: Snapshot }) {
               </button>
             ))}
           </div>
+          <label htmlFor="rotation-size" className="st-controls">
+            显示范围
+            <select
+              id="rotation-size"
+              value={sizes[interval]}
+              onChange={(e) => setSizes({ ...sizes, [interval]: Number(e.target.value) })}
+            >
+              {ranges[interval].map((size) => (
+                <option key={size} value={size}>
+                  {size} {rangeUnits[interval]}
+                </option>
+              ))}
+              <option value={0}>全部历史</option>
+            </select>
+          </label>
           <div className="st-controls">
             <button aria-label="更早一期" disabled={!index} onClick={() => jump(-1)}>
               ‹
@@ -189,6 +212,7 @@ function Board({ data }: { data: Snapshot }) {
                 <th scope="col">排名</th>
                 {visible.map((p) => (
                   <th key={p.key} scope="col" title={`${p.start} — ${p.end}`}>
+                    {crossesYear && interval !== 'month' && <small>{p.end.slice(0, 4)} 年</small>}
                     {periodLabel(p, interval)}
                     {interval !== 'day' && <small>{p.count} 个交易日</small>}
                   </th>
