@@ -15,7 +15,8 @@ current value to the other two apps. Redeploy them when rotating the key.
    ```sh
    image=ghcr.io/zhujian0805/oh-my-astock-api@sha256:REPLACE_WITH_DIGEST
    az deployment group create -g rg-oh-my-astock -f deploy/azure/regions.bicep -p image="$image" --query properties.outputs.hosts.value
-   az deployment group create -g rg-oh-my-astock -f deploy/azure/rotation.bicep -p image="$image" --query properties.provisioningState
+    collector=ghcr.io/zhujian0805/oh-my-astock-api@sha256:REPLACE_WITH_COLLECTOR_DIGEST
+    az deployment group create -g rg-oh-my-astock -f deploy/azure/rotation.bicep -p image="$image" collectorImage="$collector" --query properties.provisioningState
    az containerapp update -g rg-oh-my-astock -n oh-my-astock-api --image "$image" --query properties.latestRevisionName
    ```
 
@@ -52,3 +53,29 @@ for a manual refresh. The first run loads 500 trading days. Weekday runs at
 Each trading date maps to `[dailyChangeRatio, netYuan]` pairs in `codes` order.
 If providers disagree on dates, the job fails rather than replacing the last
 complete snapshot. Check `az containerapp job execution list` for failures.
+
+## Market data
+
+The publish workflow pushes two digests: the default API/rotation image and
+`collector-<sha>` with DuckDB. Supply the latter as `collectorImage` to create
+or update `stock-market-refresh`. It runs weekdays at 18:30 Beijing time.
+Seed it with `az containerapp job start -g rg-oh-my-astock -n stock-market-refresh`.
+The collector and readers reuse the rotation identities and private container.
+Files live under `rotation/market/`, separate from `sw1.json`.
+
+`marketCodes` is a comma-separated watchlist of up to 50 six-digit Shanghai or
+Shenzhen stocks (default `600000,600519,000001,300750`). Use stocks with at least
+250 sessions in the past 730 days. Each run refreshes adjusted histories in full.
+Only complete watchlists publish `archive/YYYY-MM-DD.parquet` and the latest
+`GET /api/market/daily-summary` (20-session returns as ratios). Individual valid
+snapshots can update even when another dataset fails. The archive grows by one
+file per session. The catalog and exchange reports are independent of the list.
+
+Quotes and history try Tencent, then East Money adjusted bars (with optional Sina
+ticks for quotes), then dated snapshots. Snapshot replies include `source` and
+`as_of`; quotes from storage have no live tick. Catalog reads prefer today's
+snapshot. SSE/SZSE reports prefer the live website. `GET /api/market/bse-stocks`
+uses East Money's catalog; `GET /api/market/announcements/600000` uses CNINFO's
+public website search. Neither is a licensed exchange feed.
+
+Run `bash frontend/lab/check-market-k8s.sh` for isolated cluster contracts.

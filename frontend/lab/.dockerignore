@@ -4,3 +4,5 @@
 !azure_api.py
 !market.py
 !rotation.py
+!snapshots.py
+!refresh_market.py

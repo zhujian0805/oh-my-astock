@@ -44,7 +44,7 @@ _cooldowns = {}
 _cooldown_lock = Lock()
 
 
-def fetch(url, params=None, referer=None):
+def fetch(url, params=None, referer=None, *, timeout=8, attempts=3, body=None):
     """Use a fresh outbound request; never forward browser cookies to providers."""
     if params:
         url += "?" + urlencode(params)
@@ -52,14 +52,14 @@ def fetch(url, params=None, referer=None):
     if referer:
         headers["Referer"] = referer
     host = urlsplit(url).hostname
-    for attempt in range(3):
+    for attempt in range(attempts):
         with _cooldown_lock:
             remaining = _cooldowns.get(host, 0) - time.monotonic()
             if remaining > 0:
                 raise RateLimited(math.ceil(remaining))
         try:
             with urlopen(
-                Request(url, headers=headers), context=TLS, timeout=8
+                Request(url, headers=headers, data=body), context=TLS, timeout=timeout
             ) as response:
                 return response.read(3_000_000)
         except HTTPError as exc:
@@ -72,7 +72,7 @@ def fetch(url, params=None, referer=None):
                 _cooldowns[host] = max(_cooldowns.get(host, 0), now + seconds)
                 raise RateLimited(math.ceil(_cooldowns[host] - now)) from exc
         except (ConnectionError, URLError) as exc:
-            if attempt == 2 or not isinstance(
+            if attempt == attempts - 1 or not isinstance(
                 getattr(exc, "reason", exc), ConnectionError
             ):
                 raise
@@ -88,7 +88,7 @@ catalog_lock = Lock()
 
 
 @lru_cache(maxsize=1)
-def catalog(day):
+def catalog(day, beijing=False):
     """Cache one trading day's active stocks, sorted by code across provider pages."""
 
     def page(number):
@@ -113,7 +113,7 @@ def catalog(day):
         {"code": r["SECURITY_CODE"], "name": r["SECURITY_NAME_ABBR"]}
         for p in pages
         for r in p["data"]
-        if re.fullmatch("[036][0-9]{5}", r["SECURITY_CODE"])
+        if re.fullmatch("(?:[48]\\d{5}|92\\d{4})" if beijing else "[036][0-9]{5}", r["SECURITY_CODE"])
     ]
 
 
@@ -122,7 +122,8 @@ def qq_daily(symbol, start="", end="", limit=250):
     params = {"param": f"{symbol},day,{start},{end},{limit},qfq"}
     for host in ("ifzq.gtimg.cn", "web.ifzq.gtimg.cn"):
         try:
-            payload = json.loads(fetch(f"https://{host}/appstock/app/fqkline/get", params))
+            payload = json.loads(fetch(f"https://{host}/appstock/app/fqkline/get", params,
+                                       timeout=2, attempts=1))
             if isinstance(payload, dict) and payload.get("code") == 0:
                 return payload
         except RateLimited:
@@ -133,23 +134,81 @@ def qq_daily(symbol, start="", end="", limit=250):
     raise ValueError("Tencent daily quotes unavailable")
 
 
+PROVIDER_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, OverflowError)
+
+
+def eastmoney_daily(symbol, start, end, limit):
+    """Normalize forward-adjusted East Money candles into Tencent's lot-based format."""
+    params = {
+        'secid': f'{int(symbol.startswith("sh"))}.{symbol[2:]}',
+        'klt': 101, 'fqt': 1, 'lmt': limit,
+        'end': str(end).replace('-', '') or '20500101',
+        'fields1': 'f1,f2,f3,f4,f5,f6', 'fields2': 'f51,f52,f53,f54,f55,f56,f57',
+    }
+    if start:
+        params['beg'] = str(start).replace('-', '')
+    data = json.loads(fetch('https://push2his.eastmoney.com/api/qt/stock/kline/get',
+                            params, timeout=3, attempts=1))['data']
+    if data['code'] != symbol[2:]:
+        raise ValueError('Unexpected stock code')
+    rows = [line.split(',')[:6] for line in data['klines'][-limit:]]
+    item = {'qfqday': rows}
+    if not start:
+        # A candle is not a live tick. Leave the quote timestamp unset unless Sina supplied it.
+        quote = [''] * 47
+        quote[1], quote[2] = data['name'], symbol[2:]
+        try:
+            raw = fetch('https://hq.sinajs.cn/list=' + symbol, referer='https://finance.sina.com.cn/',
+                        timeout=3, attempts=1).decode('gb18030')
+            fields = raw.split('hq_str_' + symbol + '="')[1].split('"')[0].split(',')
+            stamp = datetime.strptime(fields[30] + fields[31], '%Y-%m-%d%H:%M:%S')
+            quote[6] = str(int(fields[8]) / 100)
+            quote[3:6] = [fields[3], fields[2], fields[1]]
+            quote[30] = stamp.strftime('%Y%m%d%H%M%S')
+            quote[33:35] = fields[4:6]
+        except PROVIDER_ERRORS:
+            pass
+        item['qt'] = {symbol: quote}
+    return {'code': 0, 'data': {symbol: item}, 'source': 'eastmoney'}
+
+
+def daily(symbol, start='', end='', limit=250):
+    """Try compatible providers, retaining upstream Retry-After on exhaustion."""
+    throttled = []
+    for provider in (qq_daily, eastmoney_daily):
+        try:
+            payload = provider(symbol, start, end, limit)
+            item = payload['data'][symbol]
+            rows = item.get('qfqday', item.get('day'))
+            if not isinstance(rows, list) or (not rows and not start):
+                raise ValueError('Missing daily bars')
+            previous = ''
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 6 or row[0] <= previous:
+                    raise ValueError('Malformed daily bars')
+                previous = date.fromisoformat(row[0]).isoformat()
+                if not all(math.isfinite(float(v)) for v in row[1:6]) or float(row[5]) < 0:
+                    raise ValueError('Invalid candle')
+            return payload
+        except RateLimited as exc:
+            throttled.append(exc.seconds)
+        except PROVIDER_ERRORS:
+            continue
+    if throttled:
+        raise RateLimited(min(throttled))
+    raise ValueError('Daily providers unavailable')
+
+
 def history(code, start, end):
     """Fetch adjusted daily bars in provider-sized windows, newest first for StockChart."""
     symbol = ("sh" if code.startswith("6") else "sz") + code
 
     def chunk(first):
         last = min(end, first + timedelta(days=729))
-        data = qq_daily(symbol, first, last, 640)["data"]
+        data = daily(symbol, first, last, 640)["data"]
         item = data.get(symbol, {}) if isinstance(data, dict) else {}
         return [
-            {
-                "date": r[0],
-                "open_price": float(r[1]),
-                "close_price": float(r[2]),
-                "high_price": float(r[3]),
-                "low_price": float(r[4]),
-                "volume": round(float(r[5]) * 100),
-            }
+            r
             for r in item.get("qfqday", item.get("day", []))
             if str(first) <= r[0] <= str(last)
         ]
@@ -157,6 +216,14 @@ def history(code, start, end):
     starts = [start + timedelta(days=n) for n in range(0, (end - start).days + 1, 730)]
     with ThreadPoolExecutor(3) as workers:
         rows = [r for part in workers.map(chunk, starts) for r in part]
+    return history_result(code, start, end, rows)
+
+
+def history_result(code, start, end, candles):
+    """Share the lot-to-share conversion across live and archived candles."""
+    rows = [{'date': r[0], 'open_price': float(r[1]), 'close_price': float(r[2]),
+             'high_price': float(r[3]), 'low_price': float(r[4]),
+             'volume': round(float(r[5]) * 100)} for r in candles]
     return {
         "stock_code": code,
         "data": rows[::-1],
@@ -362,11 +429,25 @@ def sina_flow(method, **params):
     return rows
 
 
-def api(path, query):
+def api(path, query, *, stock_list=None):
     """Implement the app's read-only stock and market endpoints."""
+    if path == '/api/market/bse-stocks':
+        return {'source': 'eastmoney', 'data': catalog(today(), True)}
+    notice = re.fullmatch(r'/api/market/announcements/([036][0-9]{5})', path)
+    if notice:
+        code = notice[1]
+        body = urlencode({'pageNum': 1, 'pageSize': 30, 'column': 'sse' if code[0] == '6' else 'szse',
+                          'tabName': 'fulltext', 'searchkey': code, 'isHLtitle': 'false'}).encode()
+        data = json.loads(fetch('https://www.cninfo.com.cn/new/hisAnnouncement/query',
+                                referer='https://www.cninfo.com.cn/', body=body, timeout=5, attempts=1))
+        return {'source': 'cninfo', 'data': [
+            {'title': clean(row['announcementTitle']), 'timestamp': row['announcementTime'],
+             'url': 'https://static.cninfo.com.cn/' + row['adjunctUrl']}
+            for row in data['announcements'] or [] if row['secCode'] == code and row.get('adjunctUrl')
+        ]}
     quote = re.fullmatch(r"/api/market/quote/((?:sh[056]|sz[039])[0-9]{5}|sz15[0-9]{4})", path)
     if quote:
-        return qq_daily(quote[1])
+        return daily(quote[1])
     board = re.fullmatch(r"/api/market/flow/(0|7|8|9|10|11|13)", path)
     if board or path == "/api/market/industry-flow":
         return sina_flow(
@@ -402,8 +483,10 @@ def api(path, query):
     if path == "/api/stocks":
         offset = max(0, int(query.get("offset", ["0"])[0]))
         limit = min(10000, max(1, int(query.get("limit", ["10000"])[0])))
-        with catalog_lock:
-            rows = catalog(today())
+        if stock_list is None:
+            with catalog_lock:
+                stock_list = catalog(today())
+        rows = stock_list
         return {
             "data": rows[offset : offset + limit],
             "pagination": {

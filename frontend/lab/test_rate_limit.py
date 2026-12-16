@@ -35,7 +35,9 @@ class RateLimitTest(unittest.TestCase):
                     self.assertEqual(response.getheader('Retry-After'), expected)
                     response.read()
                     client.close()
-            self.assertEqual(upstream.call_count, 1)
+            # Each host should receive exactly one request before its cooldown.
+            self.assertEqual([c.args[0].host for c in upstream.call_args_list],
+                             ['ifzq.gtimg.cn', 'push2his.eastmoney.com'])
             upstream.side_effect = None
             upstream.return_value.__enter__.return_value.read.return_value = b'{"code":0}'
             with patch('market.time.monotonic', return_value=131):

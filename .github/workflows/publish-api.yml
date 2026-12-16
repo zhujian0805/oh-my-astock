@@ -9,6 +9,9 @@ on:
       - frontend/lab/.dockerignore
       - frontend/lab/azure_api.py
       - frontend/lab/market.py
+      - frontend/lab/snapshots.py
+      - frontend/lab/refresh_market.py
+      - frontend/lab/test_market.py
       - frontend/lab/rotation.py
       - frontend/lab/test_rotation.py
       - frontend/lab/test_rate_limit.py
@@ -25,11 +28,13 @@ jobs:
     timeout-minutes: 10
     env:
       IMAGE: ghcr.io/zhujian0805/oh-my-astock-api:${{ github.sha }}
+      COLLECTOR: ghcr.io/zhujian0805/oh-my-astock-api:collector-${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s frontend/lab -p 'test_*.py'
+      - run: docker build --target collector -t "$COLLECTOR" frontend/lab
+      - run: docker run --rm -v "$PWD/frontend/lab:/tests:ro" "$COLLECTOR" python -B -m unittest discover -s /tests -p 'test_*.py'
       - name: Build and smoke test API
         run: |
           docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$IMAGE" frontend/lab
@@ -42,3 +47,4 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: docker push "$IMAGE"
+      - run: docker push "$COLLECTOR"

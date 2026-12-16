@@ -1,0 +1,63 @@
+"""Provider failover, snapshot and collector contracts."""
+
+import json
+import unittest
+from datetime import date, timedelta
+from unittest.mock import patch
+
+import market
+import refresh_market
+import snapshots
+
+
+class MarketTest(unittest.TestCase):
+    def test_eastmoney_ignoring_requested_limit(self):
+        bars = json.dumps({'data': {'code': '600000', 'name': '浦发银行',
+                                    'klines': ['2026-01-04,9,10,11,8,120', '2026-01-05,10,11,12,8,123']}})
+        with patch('market.fetch', side_effect=[bars, TimeoutError()]):
+            data = market.eastmoney_daily('sh600000', '', '', 1)['data']['sh600000']
+        self.assertEqual(len(data['qfqday']), 1)
+        self.assertEqual(data['qfqday'][0][0], '2026-01-05')
+        self.assertFalse(data['qt']['sh600000'][30])
+
+    def test_bad_tencent_payload_uses_adjusted_bars_and_sina_lots(self):
+        fields = ['浦发银行', '10', '9', '11', '12', '8', '', '', '12300'] + [''] * 21
+        fields += ['2026-01-05', '14:30:00']
+        tick = ('var hq_str_sh600000="' + ','.join(fields) + '";').encode('gb18030')
+        bars = json.dumps({'data': {'code': '600000', 'name': '浦发银行',
+                                    'klines': ['2026-01-05,10,11,12,8,123,1000']}})
+        with patch('market.fetch', side_effect=[b'{"code":0}', bars, tick]) as upstream:
+            data = market.api('/api/market/quote/sh600000', {})['data']['sh600000']
+        self.assertEqual(upstream.call_args_list[1].args[1]['fqt'], 1)
+        self.assertEqual(data['qt']['sh600000'][30], '20260105143000')
+        self.assertEqual(float(data['qt']['sh600000'][6]), 123)
+        self.assertEqual(data['qfqday'][0][-1], '123')
+
+    @patch.dict('os.environ', ROTATION_BLOB_URL='https://example.invalid/sw1.json')
+    def test_snapshot_bounds_and_units(self):
+        snapshot = {'as_of': '2026-01-05', 'data': [['2026-01-05', 10, 11, 12, 8, 123]]}
+        path = '/api/stocks/600000/historical'
+        query = {'start_date': ['2026-01-05'], 'end_date': ['2026-01-05']}
+        with patch('market.daily', side_effect=market.RateLimited(31)), patch('snapshots.read', return_value=snapshot):
+            result = snapshots.serve(path, query)
+            self.assertEqual(result['data'][0]['volume'], 12300)
+            self.assertEqual(result['as_of'], '2026-01-05')
+            query['start_date'] = ['2025-12-30']
+            with self.assertRaises(market.RateLimited):
+                snapshots.serve(path, query)
+
+    def test_parquet_and_trailing_returns(self):
+        rows = [[str(date(2025, 1, 1) + timedelta(days=i)), 1, 100 + i, 121, 1, 200] for i in range(21)]
+        parquet, summary = refresh_market.analyze({'600000': rows})
+        self.assertEqual(parquet[:4], b'PAR1')
+        self.assertAlmostEqual(summary[0]['return_20d'], 0.2)
+
+    @patch.dict('os.environ', MARKET_CODES='600000')
+    def test_short_feed_never_publishes_summary(self):
+        with patch('market.catalog', return_value=[]), patch('market.overview', return_value={'data': []}), \
+                patch('market.shanghai', return_value={'date': '2026-01-05'}), \
+                patch('market.daily', return_value={'data': {'sh600000': {'day': []}}}), \
+                patch('refresh_market.publish') as publish:
+            with self.assertRaisesRegex(RuntimeError, '600000'):
+                refresh_market.refresh()
+            publish.assert_not_called()

@@ -15,22 +15,27 @@ import market
 CHINA = timezone(timedelta(hours=8))
 
 
-def blob_request(data=None, condition=None):
+def blob_request(data=None, condition=None, *, name=None, timeout=12):
     """Use the app's managed identity, scoped to the private rotation container."""
     query = urlencode({'resource': 'https://storage.azure.com/', 'api-version': '2019-08-01',
                        'client_id': os.environ['ROTATION_CLIENT_ID']})
     identity = Request(os.environ['IDENTITY_ENDPOINT'] + '?' + query,
                        headers={'X-IDENTITY-HEADER': os.environ['IDENTITY_HEADER']})
-    with urlopen(identity, timeout=5) as response:
+    with urlopen(identity, timeout=min(timeout, 5)) as response:
         token = json.load(response)['access_token']
     headers = {'Authorization': 'Bearer ' + token, 'x-ms-version': '2023-11-03',
                'x-ms-date': formatdate(usegmt=True)}
     if data is not None:
         headers.update({'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'application/json',
                         'If-Match' if condition else 'If-None-Match': condition or '*'})
-    request = Request(os.environ['ROTATION_BLOB_URL'], data=data, headers=headers,
+    url = os.environ['ROTATION_BLOB_URL']
+    if name:
+        url = url.rsplit('/', 1)[0] + '/market/' + name
+        if name.endswith('.parquet') and data is not None:
+            headers['Content-Type'] = 'application/octet-stream'
+    request = Request(url, data=data, headers=headers,
                       method='GET' if data is None else 'PUT')
-    return urlopen(request, timeout=12)
+    return urlopen(request, timeout=timeout)
 
 
 def read_snapshot():

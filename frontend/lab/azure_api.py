@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import market
 import rotation
+import snapshots
 
 
 class MarketAPI(BaseHTTPRequestHandler):
@@ -43,10 +44,10 @@ class MarketAPI(BaseHTTPRequestHandler):
                     {"daima": symbol[1]},
                 ))
             else:
-                result = market.api(url.path, parse_qs(url.query))
+                result = snapshots.serve(url.path, parse_qs(url.query))
         except market.RateLimited as error:
             return self.reply(429, {"error": "Market provider rate limited"}, error.seconds)
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+        except market.PROVIDER_ERRORS as error:
             self.log_error("Market data unavailable: %s", error)
             return self.reply(502, {"error": "Market data unavailable"})
 
