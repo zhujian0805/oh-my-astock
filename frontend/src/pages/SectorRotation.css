@@ -1,0 +1,150 @@
+.rotation {
+  container-type: inline-size;
+}
+.rot-tools,
+.rot-track,
+.rot-bottom {
+  margin-block: 16px;
+}
+.rot-tools [role='group'] {
+  background: var(--st-surface);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.rotation .rot-tools [aria-pressed] {
+  border: 0;
+  padding-inline: 15px;
+}
+.rotation .rot-tools [aria-pressed='true'] {
+  color: white;
+  background: #2058c4;
+}
+.rot-stats {
+  display: grid;
+  grid-template-columns: 1fr 0.75fr 2fr;
+  gap: 12px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--st-line);
+}
+.rot-stats strong {
+  display: block;
+  font-size: 1.05rem;
+}
+.rot-track span {
+  color: var(--st-link);
+  font-weight: 600;
+}
+.rot-scroll {
+  overflow: auto;
+  max-height: 72vh;
+  border: 1px solid var(--st-line);
+  border-radius: 10px;
+}
+.rot-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+.rot-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.rot-scroll th {
+  background: var(--st-muted-surface);
+  padding: 8px 7px;
+}
+.rot-scroll th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--st-line);
+  min-width: 5rem;
+}
+.rot-scroll small,
+.rot-scroll b {
+  display: block;
+}
+.rot-rank :is(th, td) {
+  color: var(--st-link);
+  background: var(--st-badge);
+  padding: 7px;
+}
+.rot-rank b {
+  display: inline;
+  font-size: 1rem;
+}
+.rot-rank td {
+  padding-inline: 0;
+}
+.rot-line {
+  position: relative;
+  height: 40px;
+  margin-bottom: 2px;
+}
+.rot-line svg {
+  width: 100%;
+  height: 100%;
+}
+.rot-line i {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--st-badge);
+}
+.rot-scroll tbody td {
+  padding: 2px;
+  min-width: 7.1rem;
+}
+.rotation .rot-scroll button {
+  display: block;
+  border: 0;
+  padding: 8px 4px;
+  border-radius: 6px;
+  width: 100%;
+  color: var(--st-text);
+  line-height: 1.5;
+}
+.rotation .rot-scroll button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--st-accent);
+}
+.rotation .rot-scroll button:is(:hover, :focus-visible) {
+  color: var(--st-text);
+  outline: 2px solid var(--st-text);
+  outline-offset: -3px;
+}
+.rot-scroll button b {
+  font-size: 0.95rem;
+}
+@container (width < 640px) {
+  .rot-stats {
+    grid-template-columns: 1.3fr 1fr;
+  }
+  .rot-stats > :last-child {
+    grid-column: 1 / -1;
+  }
+  .rotation .rot-tools [aria-pressed] {
+    padding-inline: 8px;
+  }
+  .rot-bottom {
+    gap: 4px;
+  }
+  .rotation .rot-bottom button {
+    font-size: 0.85rem;
+    padding-inline: 6px;
+  }
+  .rot-scroll tbody td {
+    min-width: 6rem;
+  }
+  .rot-scroll th:first-child {
+    min-width: 4rem;
+  }
+}
