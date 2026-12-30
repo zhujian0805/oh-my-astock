@@ -57,6 +57,7 @@ const Home = ({ onNavigate }: { onNavigate: (id: string) => void }) => {
       <h2 className="text-xl font-semibold mt-8 mb-3">研究工具</h2>
       {[
         ['strategy', '证券综合研判', '股票与 ETF 的交易信号、量能与风险'],
+        ['stocks', '股票列表', '按行业、细分行业、上市板块和地区查找 A 股'],
         ['money-flow', '资金流向', '行业、概念、地域资金排行与资金走势'],
         ['rotation', '板块轮动', '按日、周、月回看行业涨跌、资金净流入与排名变化'],
         ['watch', '自选对比', '连续涨跌、股息率与走势相似度'],
