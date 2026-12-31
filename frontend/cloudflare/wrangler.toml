@@ -10,6 +10,11 @@ keep_vars = true
 ASTOCK_SINGAPORE_ORIGIN = "https://oh-my-astock-api-sea.bravehill-b2eb1135.southeastasia.azurecontainerapps.io"
 ASTOCK_JAPAN_ORIGIN = "https://oh-my-astock-api-jpe.thankfulcoast-de9a05ea.japaneast.azurecontainerapps.io"
 
+[[ratelimits]]
+name = "ASTOCK_LOGIN_LIMIT"
+namespace_id = "39469001"
+simple = { limit = 10, period = 60 }
+
 # Route all requests for the existing proxied hostname to this Worker.
 [[routes]]
 pattern = "stock.jz.sh.cn/*"

@@ -1,4 +1,4 @@
-const encoder = new TextEncoder();
+import { authenticate } from './site-auth.js';
 
 // Fixed keys keep the cooldown map bounded even for arbitrary request paths.
 function provider(path) {
@@ -79,21 +79,12 @@ async function proxyMarket(url, env, headers) {
 export default {
   async fetch(request, env) {
     const headers = { 'Cache-Control': 'private, no-store' };
-    if (!env.ASTOCK_SITE_AUTH) {
-      return new Response('Site credentials are not configured.', { status: 503, headers });
-    }
-
-    const supplied = encoder.encode(request.headers.get('Authorization') ?? '');
-    const expected = encoder.encode(env.ASTOCK_SITE_AUTH);
-    if (supplied.length !== expected.length || !crypto.subtle.timingSafeEqual(supplied, expected)) {
-      return new Response('Sign in to Oh My Astock.', {
-        status: 401,
-        headers: { ...headers, 'WWW-Authenticate': 'Basic realm="Oh My Astock", charset="UTF-8"' },
-      });
-    }
-
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/flow/')) {
+    const isApi = url.pathname.startsWith('/api/') || url.pathname.startsWith('/flow/');
+    const challenge = await authenticate(request, env, url, isApi);
+    if (challenge) return challenge;
+
+    if (!isApi) {
       const asset = await env.ASSETS.fetch(request);
       const response = new Response(asset.body, asset);
       response.headers.set('Cache-Control', headers['Cache-Control']);
@@ -107,6 +98,9 @@ export default {
       return new Response('Market API is not configured.', { status: 503, headers });
     }
 
-    return proxyMarket(url, env, headers);
+    const market = await proxyMarket(url, env, headers);
+    const response = new Response(market.body, market);
+    response.headers.set('Cache-Control', headers['Cache-Control']);
+    return response;
   },
 };

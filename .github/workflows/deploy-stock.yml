@@ -27,13 +27,27 @@ jobs:
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: VITE_API_PROXY=true VITE_API_TIMEOUT=30000 npm run build
       - name: Publish Worker and assets
-        run: npx --yes wrangler@4.148.0 deploy --config cloudflare/wrangler.toml --message "$GITHUB_SHA"
+        run: |
+          set -euo pipefail
+          wrangler=(npx --yes wrangler@4.148.0)
+          config=(--config cloudflare/wrangler.toml)
+          bindings=$("${wrangler[@]}" secret list "${config[@]}" --format json)
+          secret_args=()
+          if ! jq -e 'any(.[]; .name == "ASTOCK_SESSION_KEY")' <<< "$bindings" > /dev/null; then
+            secret_file=$(mktemp)
+            trap 'rm -f "$secret_file"' EXIT
+            printf '{"ASTOCK_SESSION_KEY":"%s"}\n' "$(openssl rand -hex 32)" > "$secret_file"
+            secret_args=(--secrets-file "$secret_file")
+          fi
+          "${wrangler[@]}" deploy "${config[@]}" --message "$GITHUB_SHA" "${secret_args[@]}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '39469ac455a2153689e4b3adb5f8bddd'
       - name: Verify production login challenge
         run: |
-          code=$(curl -sS --max-time 30 -D "$RUNNER_TEMP/headers" -o /dev/null -w '%{http_code}' https://stock.jz.sh.cn/)
-          echo "Production HTTP $code"
+          site=https://stock.jz.sh.cn
+          code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/login.html" -w '%{http_code}' "$site/")
           test "$code" = 401
-          grep -i '^www-authenticate: Basic realm="Oh My Astock"' "$RUNNER_TEMP/headers"
+          grep -Fq 'type="password"' "$RUNNER_TEMP/login.html"
+          test "$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$site/api/stocks?limit=1")" = 401
+          test "$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -H "Origin: $site" --data-urlencode "password=$(openssl rand -hex 32)" "$site/")" = 401
