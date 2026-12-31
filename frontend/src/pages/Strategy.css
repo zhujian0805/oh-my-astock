@@ -671,6 +671,17 @@
   left: 0;
   background: var(--st-surface);
 }
+.st-matrix .st-watch-signal {
+  text-align: left;
+}
+.st-watch-signal strong {
+  color: var(--st-link);
+}
+.st-watch-signal small {
+  display: block;
+  max-width: 19rem;
+  white-space: normal;
+}
 .st-matrix thead th,
 .st-matrix thead th:first-child {
   background: var(--st-muted-surface);

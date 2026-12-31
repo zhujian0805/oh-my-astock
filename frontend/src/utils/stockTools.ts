@@ -1,4 +1,37 @@
-import type { Bar } from './strategy';
+import { analyze, type Bar } from './strategy';
+
+export function reviewClose(
+  bars: Bar[],
+  sessions: string[],
+  source?: string,
+  asOf?: string
+): { label: string; reasons?: string[] } {
+  if (sessions.length !== 2) return { label: '交易日待核实' };
+  const closed = bars.filter((bar) => !bar.provisional);
+  const i = closed.length - 1;
+  if (source === 'snapshot' && !asOf) return { label: '快照日期未知' };
+  if (asOf && asOf !== bars[bars.length - 1]?.date) return { label: '行情日期不符' };
+  if (!closed[i] || closed[i].date < sessions[1]) return { label: '收盘行情滞后' };
+  if (closed[i].date > sessions[1]) return { label: '基准待更新' };
+  if (i < 21) return { label: '不足 22 根收盘日线' };
+  if (closed[i - 1].date !== sessions[0]) return { label: '缺少上一交易日行情' };
+
+  const before = analyze(closed, i - 1);
+  const after = analyze(closed, i);
+  if (before.signal === after.signal) return { label: `维持${after.signal}` };
+
+  const reasons: string[] = [];
+  for (const side of ['left', 'right'] as const) {
+    const candidate = side === 'left' ? '左侧候选' : '右侧候选';
+    if (before.signal !== candidate && after.signal !== candidate) continue;
+    const changed = after[side]
+      .filter((check, j) => check.pass !== before[side][j].pass)
+      .map(({ label, value }) => `${label}（${value}）`);
+    const prefix = after.signal === candidate ? '新满足' : '不再满足';
+    reasons.push(`${prefix}：${changed.join('、')}`);
+  }
+  return { label: `${before.signal} → ${after.signal}`, reasons };
+}
 
 export function changes(bars: Bar[]) {
   return bars.slice(1).map((b, j) => b.close / bars[j].close - 1);

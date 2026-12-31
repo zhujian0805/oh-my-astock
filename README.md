@@ -8,6 +8,8 @@ The unified app in `frontend` combines individual research, watchlists, value sc
 
 The web screen uses rolling PE with the original 40/30/30 weights. Both dated HTML reports are bundled from the imported project. The watchlist uses sliding Pearson correlation within chosen stocks; full-cache scans, DTW and the full Python strategy suite are available via the CLI.
 
+The watchlist compares left- and right-side candidates across the last two completed CSI 300 sessions. Changed signals appear first with the conditions that changed, but the first saved symbol remains the correlation baseline. Each row shows its quote date and source. Intraday estimates are excluded from the comparison; missing sessions, inconsistent snapshot dates and insufficient history are flagged rather than treated as signals.
+
 A comprehensive Python library for managing Chinese stock data using DuckDB and akshare API. Provides efficient data fetching, storage, and querying capabilities with a focus on historical stock price data and smart synchronization.
 
 ## Overview

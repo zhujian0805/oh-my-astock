@@ -1,21 +1,23 @@
 import { Bar, parseBars } from './strategy';
 
 export async function getMarket(symbol: string, signal: AbortSignal) {
-  const response = await fetch(
-    `/api/market/quote/${encodeURIComponent(symbol)}`,
-    {
-      signal: typeof AbortSignal.any === 'function'
+  const response = await fetch(`/api/market/quote/${encodeURIComponent(symbol)}`, {
+    signal:
+      typeof AbortSignal.any === 'function'
         ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
         : signal,
-      referrerPolicy: 'no-referrer',
-      cache: 'no-store',
-    }
-  );
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+  });
   if (!response.ok) throw new Error();
-  const data = (await response.json()).data?.[symbol];
+  const payload = await response.json();
+  const data = payload.data?.[symbol];
   const quote: string[] | undefined = data?.qt?.[symbol];
   const bars = parseBars(data?.qfqday ?? data?.day, new Date(), quote);
-  return { bars, quote };
+  // The direct Tencent feed has no source field; the gateway tags alternate feeds.
+  const source = typeof payload.source === 'string' ? payload.source : 'tencent';
+  const asOf = typeof payload.as_of === 'string' ? payload.as_of : undefined;
+  return { bars, quote, source, asOf };
 }
 
 export function performanceRows(bars: Bar[], i: number, index: Bar[]) {

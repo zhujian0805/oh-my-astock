@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatPercent } from '../utils/formatters';
 import { getMarket } from '../utils/research';
 import { type Bar, isETF, marketSymbol, price, securityCodePattern } from '../utils/strategy';
-import { rankValue, similarity, streak, valueScreen } from '../utils/stockTools';
+import { rankValue, reviewClose, similarity, streak, valueScreen } from '../utils/stockTools';
 import Trend from './Trend';
 import potential from '../../../stock-skills/skills/a-share-value-screen/potential-stocks/index.html?url';
 import growth from '../../../stock-skills/skills/a-share-value-screen/value-growth/index.html?url';
@@ -185,7 +185,20 @@ export function ValueScreen({ onNavigate }: Props) {
   );
 }
 
-type Watch = { code: string; name?: string; bars: Bar[]; yield?: number };
+type Watch = {
+  code: string;
+  name?: string;
+  bars: Bar[];
+  yield?: number;
+  source?: string;
+  asOf?: string;
+};
+const marketSources: Record<string, string> = {
+  tencent: '腾讯行情',
+  eastmoney: '东方财富',
+  sina: '新浪财经',
+  snapshot: '快照',
+};
 const watchListPattern = `${securityCodePattern}(?:[,， ]+${securityCodePattern}){0,9}`;
 
 async function dividend(code: string, bar: Bar, signal: AbortSignal) {
@@ -216,18 +229,29 @@ export function Watchlist({ onNavigate }: Props) {
   const [codes, setCodes] = useState(
     () => localStorage.getItem('astock:watch') || '600519,000858,000651'
   );
-  const [rows, setRows] = useState<Watch[]>([]);
+  const [{ rows, sessions }, setMarket] = useState<{ rows: Watch[]; sessions: string[] }>({
+    rows: [],
+    sessions: [],
+  });
   const [minYield, setMinYield] = useState('');
   const [windowDays, setDays] = useState(30);
   useEffect(() => {
     const ctrl = new AbortController();
     const yields = new Map<string, number>();
     const refresh = async () => {
+      const tradingDays = getMarket('sh000300', ctrl.signal)
+        .then(({ bars }) =>
+          bars
+            .filter((bar) => !bar.provisional)
+            .slice(-2)
+            .map((bar) => bar.date)
+        )
+        .catch(() => []);
       const results = await Promise.all(
         codes.split(',').map(async (code): Promise<Watch> => {
           try {
             const etf = isETF(code);
-            const { bars, quote } = await getMarket(marketSymbol(code), ctrl.signal);
+            const { bars, quote, source, asOf } = await getMarket(marketSymbol(code), ctrl.signal);
             const last = bars[bars.length - 1];
             if (bars.length < 2) throw new Error();
             const key = code + last.date;
@@ -239,6 +263,8 @@ export function Watchlist({ onNavigate }: Props) {
               code,
               name: quote?.[1],
               bars,
+              source,
+              asOf,
               yield: yields.has(key) ? yields.get(key)! / last.close : undefined,
             };
           } catch {
@@ -246,9 +272,10 @@ export function Watchlist({ onNavigate }: Props) {
           }
         })
       );
-      if (!ctrl.signal.aborted) setRows(results);
+      const sessions = await tradingDays;
+      if (!ctrl.signal.aborted) setMarket({ rows: results, sessions });
     };
-    setRows([]);
+    setMarket({ rows: [], sessions: [] });
     refresh();
     const timer = setInterval(() => {
       if (!document.hidden) refresh();
@@ -258,7 +285,10 @@ export function Watchlist({ onNavigate }: Props) {
       clearInterval(timer);
     };
   }, [codes]);
-  const visible = rows.filter((r) => !minYield || (r.yield != null && r.yield >= Number(minYield)));
+  const visible = rows
+    .filter((r) => !minYield || (r.yield != null && r.yield >= Number(minYield)))
+    .map((r) => ({ row: r, review: reviewClose(r.bars, sessions, r.source, r.asOf) }))
+    .sort((a, b) => Number(Boolean(b.review.reasons)) - Number(Boolean(a.review.reasons)));
   return (
     <article className="strategy">
       <h1>自选对比</h1>
@@ -310,9 +340,17 @@ export function Watchlist({ onNavigate }: Props) {
           </label>
         </form>
         <p>
-          第一只为相似度基准。在每只股票或 ETF 近 250 根日线中，寻找与基准最近 {windowDays}{' '}
-          日涨跌幅相关性最高的窗口。连续涨跌含盘中估算，行情每 30 秒刷新。
+          名单首只（{codes.split(',')[0]}）为相似度基准。在每只股票或 ETF 近 250
+          根日线中，寻找与基准最近 {windowDays} 日涨跌幅相关性最高的窗口。连续涨跌含盘中估算，行情每
+          30 秒刷新。
         </p>
+        {rows.length > 0 && (
+          <p role="status">
+            {sessions.length === 2
+              ? `收盘复盘 · ${sessions[0]} → ${sessions[1]}（沪深 300 交易日）。信号变化优先，盘中估算不参与。`
+              : '无法核实沪深 300 最近两个收盘交易日，暂不判断信号变化。'}
+          </p>
+        )}
         {!rows.length ? (
           <p role="status">正在查询行情与分红…</p>
         ) : !visible.length ? (
@@ -324,7 +362,8 @@ export function Watchlist({ onNavigate }: Props) {
                 <tr>
                   {[
                     '名称 / 代码',
-                    '交易日',
+                    '收盘信号',
+                    '行情日期 / 来源',
                     '价格',
                     '日涨跌',
                     '连涨跌',
@@ -339,7 +378,7 @@ export function Watchlist({ onNavigate }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {visible.map((r) => {
+                {visible.map(({ row: r, review }) => {
                   const etf = isETF(r.code);
                   const b = r.bars;
                   const last = b[b.length - 1];
@@ -355,7 +394,8 @@ export function Watchlist({ onNavigate }: Props) {
                         <a
                           href={`?view=strategy&code=${encodeURIComponent(r.code)}`}
                           onClick={(event) => {
-                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                              return;
                             event.preventDefault();
                             inspect(r.code, onNavigate);
                           }}
@@ -364,20 +404,37 @@ export function Watchlist({ onNavigate }: Props) {
                         </a>
                       </th>
                       {!last ? (
-                        <td colSpan={7}>暂无有效行情</td>
+                        <td colSpan={8}>暂无有效行情</td>
                       ) : (
                         <>
+                          <td className="st-watch-signal">
+                            {review.reasons ? <strong>{review.label}</strong> : review.label}
+                            {review.reasons?.map((reason) => (
+                              <small key={reason}>{reason}</small>
+                            ))}
+                          </td>
                           <td>
                             {last.date}
-                            {last.provisional ? ' 盘中' : ''}
+                            {last.provisional ? ' 盘中预估' : ''}
+                            <br />
+                            <small>
+                              {marketSources[r.source ?? ''] ?? '未知来源'}
+                              {r.asOf && r.asOf !== last.date && ` · 截至 ${r.asOf}`}
+                            </small>
                           </td>
                           <td>{etf ? last.close.toFixed(3) : price(last.close)}</td>
                           <td>
-                            <Trend delta={change}>{change == null ? '—' : formatPercent(change)}</Trend>
+                            <Trend delta={change}>
+                              {change == null ? '—' : formatPercent(change)}
+                            </Trend>
                           </td>
                           <td>
                             <Trend delta={run}>
-                              {run == null ? '—' : run ? `${run > 0 ? '涨' : '跌'} ${Math.abs(run)} 日` : '持平'}
+                              {run == null
+                                ? '—'
+                                : run
+                                  ? `${run > 0 ? '涨' : '跌'} ${Math.abs(run)} 日`
+                                  : '持平'}
                             </Trend>
                           </td>
                           <td>{r.yield == null ? '—' : `${r.yield.toFixed(2)}%`}</td>
@@ -393,8 +450,8 @@ export function Watchlist({ onNavigate }: Props) {
           </div>
         )}
         <small>
-          股票股息率按过去 365 天除息的税前现金分红合计除以最新价，未调整送转。ETF 不计算股息率，设定最低股息率后不参与筛选。
-          来源：腾讯行情、东方财富。自选名单保存在此浏览器。
+          股票股息率按过去 365 天除息的税前现金分红合计除以最新价，未调整送转。ETF
+          不计算股息率，设定最低股息率后不参与筛选。 分红来源：东方财富。自选名单保存在此浏览器。
         </small>
       </section>
     </article>
