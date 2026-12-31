@@ -1,7 +1,5 @@
-import { formatPercent } from '../utils/formatters';
 import { price, type Bar } from '../utils/strategy';
-import MarketBreadth, { useIndexBars } from './MarketBreadth';
-import Trend from './Trend';
+import MarketBreadth, { MarketMove, useIndexBars } from './MarketBreadth';
 
 function Index({ symbol, name }: { symbol: string; name: string }) {
   return <IndexValue name={name} bars={useIndexBars(symbol)} />;
@@ -12,13 +10,17 @@ function IndexValue({ name, bars }: { name: string; bars: Bar[] | null | undefin
   const prior = bars?.[bars.length - 2];
   const delta = data && prior ? 100 * (data.close / prior.close - 1) : undefined;
   return (
-    <div>
-      <h2 className="font-medium">{name}</h2>
+    <div className="min-w-0 px-3 py-3 sm:px-4">
+      <h3 className="text-sm font-medium">{name}</h3>
       {data && delta !== undefined ? (
         <>
-          <div className="text-2xl font-semibold tabular-nums mt-1">{price(data.close)}</div>
-          <Trend delta={delta}>{formatPercent(delta)}</Trend>
-          <div className="text-xs mt-1 text-gray-500">{data.date}</div>
+          <div className="mt-1 text-xl font-semibold tabular-nums">{price(data.close)}</div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm tabular-nums">
+            <MarketMove value={delta} />
+            <time className="text-xs text-gray-600 dark:text-gray-400" dateTime={data.date}>
+              {data.date}
+            </time>
+          </div>
         </>
       ) : (
         <p>{bars === null ? '暂不可用' : '查询中…'}</p>
@@ -32,18 +34,23 @@ const Home = ({ onNavigate }: { onNavigate: (id: string) => void }) => {
   return (
     <div className="w-full max-w-6xl mx-auto py-6">
       <h1 className="text-2xl font-bold mb-5">市场概览</h1>
-      <div className="grid grid-cols-2 md:grid-cols-5 bg-white dark:bg-gray-800 p-6 gap-6 shadow-sm rounded-xl">
-        <Index symbol="sh000001" name="上证指数" />
-        <Index symbol="sz399001" name="深证成指" />
-        <IndexValue name="沪深 300" bars={large} />
-        {[
-          ['sz399006', '创业板指'],
-          ['sh000688', '科创 50'],
-        ].map(([symbol, name]) => (
-          <Index key={symbol} symbol={symbol} name={name} />
-        ))}
-      </div>
-      <p className="text-sm my-3 text-gray-500">腾讯行情 · 打开首页时查询，盘中报价可能延迟。</p>
+      <section className="rounded-xl bg-white p-2 shadow-sm dark:bg-gray-800">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-gray-100 px-3 pb-2 pt-1 dark:border-gray-700 sm:px-4">
+          <h2 className="font-semibold">主要指数</h2>
+          <p className="text-xs text-gray-600 dark:text-gray-400">腾讯行情 · 盘中报价可能延迟</p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          <Index symbol="sh000001" name="上证指数" />
+          <Index symbol="sz399001" name="深证成指" />
+          <IndexValue name="沪深 300" bars={large} />
+          {[
+            ['sz399006', '创业板指'],
+            ['sh000688', '科创 50'],
+          ].map(([symbol, name]) => (
+            <Index key={symbol} symbol={symbol} name={name} />
+          ))}
+        </div>
+      </section>
       <MarketBreadth large={large} />
       <h2 className="text-xl font-semibold mt-8 mb-3">研究工具</h2>
       {[
