@@ -470,8 +470,91 @@ def sina_flow(method, **params):
     return rows
 
 
+def limit_pool(day, side):
+    endpoint, sort = {'up': ('getTopicZTPool', 'fbt:asc'),
+                      'down': ('getTopicDTPool', 'fund:asc')}[side]
+    payload = json.loads(fetch(
+        'https://push2ex.eastmoney.com/' + endpoint,
+        {'ut': '7eea3edcaed734bea9cbfc24409ed989', 'dpt': 'wz.ztzt',
+         'Pageindex': 0, 'pagesize': 10000, 'sort': sort, 'date': day.replace('-', '')},
+        timeout=4, attempts=1,
+    ))
+    data = payload['data']
+    # qdate is the provider's current quote date, even when requesting a historical pool.
+    pool = data['pool']
+    if payload['rc'] != 0 or not isinstance(pool, list) or data['tc'] != len(pool):
+        raise ValueError('Incomplete price-limit pool')
+    symbols = set()
+    for row in pool:
+        code = row['c']
+        if not re.fullmatch(r'\d{6}', code):
+            raise ValueError('Invalid stock code in price-limit pool')
+        market = 'bj' if code.startswith(('4', '8', '92')) else {0: 'sz', 1: 'sh'}[row['m']]
+        symbols.add(market + code)
+    if len(symbols) != len(pool):
+        raise ValueError('Duplicate stock in price-limit pool')
+    return symbols
+
+
+def limit_returns(symbols, day):
+    """Read dated Tencent percentage moves in batches; exclude stocks without a trade."""
+    symbols = sorted(symbols)
+    requested = set(symbols)
+    stamp = day.replace('-', '')
+
+    def quotes(batch):
+        raw = fetch('https://qt.gtimg.cn/q=' + ','.join(batch), timeout=4, attempts=1)
+        for symbol, quote in re.findall(r'v_([a-z]{2}\d{6})="([^"]*)"', raw.decode('gb18030')):
+            fields = quote.split('~')
+            if (symbol in requested and len(fields) > 32 and fields[30].startswith(stamp)
+                    and float(fields[6] or 0) > 0 and fields[32]):
+                value = float(fields[32])
+                if math.isfinite(value):
+                    yield symbol, value
+
+    batches = [symbols[i:i + 60] for i in range(0, len(symbols), 60)]
+    with ThreadPoolExecutor(4) as workers:
+        return dict(pair for batch in workers.map(lambda group: list(quotes(group)), batches) for pair in batch)
+
+
+@lru_cache(maxsize=8)
+def limit_overview(minute):
+    """Compare the last two actual sessions without treating holidays as trading days."""
+    index = daily('sh000001', limit=5)['data']['sh000001']
+    previous, current = (index.get('qfqday') or index['day'])[-2:]
+    day, prior_day = current[0], previous[0]
+    if not prior_day < day <= str(today()):
+        raise ValueError('Invalid index sessions')
+
+    with ThreadPoolExecutor(4) as workers:
+        up = workers.submit(limit_pool, day, 'up')
+        down = workers.submit(limit_pool, day, 'down')
+        prior_up = workers.submit(limit_pool, prior_day, 'up')
+        prior_down = workers.submit(limit_pool, prior_day, 'down')
+        current_pools = {'up': up.result(), 'down': down.result()}
+        prior_pools = {'up': prior_up.result(), 'down': prior_down.result()}
+
+    def performance(pool, returns):
+        samples = [returns[symbol] for symbol in pool if symbol in returns]
+        return {'total': len(pool), 'sample': len(samples),
+                'average': sum(samples) / len(samples) if samples else None,
+                'rising': sum(value > 0 for value in samples),
+                'falling': sum(value < 0 for value in samples)}
+
+    # A follow-through quote outage must not hide the valid price-limit counts.
+    try:
+        returns = limit_returns(prior_pools['up'] | prior_pools['down'], day)
+    except PROVIDER_ERRORS:
+        returns = {}
+    return {'date': day, 'previous_date': prior_day,
+            'counts': {side: len(pool) for side, pool in current_pools.items()},
+            'previous': {side: performance(pool, returns) for side, pool in prior_pools.items()}}
+
+
 def api(path, query, *, stock_list=None):
     """Implement the app's read-only stock and market endpoints."""
+    if path == '/api/market/limit-overview':
+        return limit_overview(int(time.monotonic() // 60))
     if path == '/api/market/bse-stocks':
         return {'source': 'eastmoney', 'data': catalog(today(), True)}
     notice = re.fullmatch(r'/api/market/announcements/([036][0-9]{5})', path)

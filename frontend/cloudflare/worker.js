@@ -6,7 +6,7 @@ function provider(path) {
   if (path.startsWith('/flow/') || path.startsWith('/api/market/flow/') ||
       path === '/api/market/industry-flow') return 'sina';
   if (path === '/api/stocks') return 'catalog';
-  if (path.startsWith('/api/stock-flow/')) return 'eastmoney';
+  if (path.startsWith('/api/stock-flow/') || path === '/api/market/limit-overview') return 'eastmoney';
   return 'exchange';
 }
 

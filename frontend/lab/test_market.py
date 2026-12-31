@@ -11,6 +11,42 @@ import snapshots
 
 
 class MarketTest(unittest.TestCase):
+    def test_limit_overview_uses_actual_sessions_and_dated_traded_quotes(self):
+        # Monday's comparison is against Friday. A stale or suspended ticker must not enter the mean.
+        day = '2026-12-28'
+        prior = '2026-12-25'
+        index = {'data': {'sh000001': {'day': [[prior], [day]]}}}
+        pools = {(day, 'up'): {'sh600001'}, (day, 'down'): set(),
+                 (prior, 'up'): {'sh600001', 'sz000001'},
+                 (prior, 'down'): {'sh600002', 'sz000002'}}
+
+        def tick(symbol, stamp, volume, percent):
+            fields = [''] * 33
+            fields[6], fields[30], fields[32] = volume, stamp, percent
+            return f'v_{symbol}="{"~".join(fields)}";'
+
+        raw = ''.join([tick('sh600001', '20261228143200', '100', '2.25'),
+                       tick('sz000001', '20261225150000', '100', '9.99'),
+                       tick('sh600002', '20261228143200', '100', '-3.50'),
+                       tick('sz000002', '20261228143200', '0', '0.00')]).encode()
+        with patch('market.today', return_value=date(2026, 12, 28)), \
+                patch('market.daily', return_value=index), \
+                patch('market.limit_pool', side_effect=lambda day, side: pools[day, side]), \
+                patch('market.fetch', return_value=raw):
+            result = market.limit_overview.__wrapped__(0)
+        self.assertEqual((result['date'], result['previous_date']), (day, prior))
+        self.assertEqual(result['counts'], {'up': 1, 'down': 0})
+        self.assertEqual(result['previous']['up'],
+                         {'total': 2, 'sample': 1, 'average': 2.25, 'rising': 1, 'falling': 0})
+        self.assertEqual(result['previous']['down'],
+                         {'total': 2, 'sample': 1, 'average': -3.5, 'rising': 0, 'falling': 1})
+
+    def test_price_limit_pool_rejects_truncated_responses(self):
+        payload = {'rc': 0, 'data': {'pool': [], 'tc': 1}}
+        with patch('market.fetch', return_value=json.dumps(payload)):
+            with self.assertRaisesRegex(ValueError, 'Incomplete'):
+                market.limit_pool('2026-12-28', 'down')
+
     def test_same_day_collection_uses_latest_feed_only_for_tencent(self):
         day = date(2026, 12, 16)
         first = day - timedelta(days=729)
